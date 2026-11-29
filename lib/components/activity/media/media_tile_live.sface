@@ -113,7 +113,7 @@
       mark_missing_alt
       parent_id={deterministic_dom_id(__MODULE__, id(@object), "tile", @parent_id)}
     />
-    <div class="flex items-center gap-2 text-xs text-base-content/70 min-w-0">
+    <div class="flex items-center gap-2 text-xs text-muted min-w-0">
       <Bonfire.UI.Social.MediaActionsLive media={@object} />
     </div>
     <#slot />

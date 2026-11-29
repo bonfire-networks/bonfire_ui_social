@@ -29,7 +29,7 @@
             <div class="flex place-content-center items-center self-stretch overflow-hidden aspect-[1.91/1] sm:self-auto sm:aspect-auto sm:min-w-37.5 sm:max-w-37.5 sm:h-37.5">
               <LazyImage
                 parent_id={deterministic_dom_id(__MODULE__, id(@media), "icon", @parent_id)}
-                class="object-cover cursor-pointer m-image w-full h-full sm:w-auto sm:rounded-md"
+                class="object-cover cursor-pointer m-image w-full h-full sm:w-auto sm:rounded-box"
                 fallback_class="size-8 text-muted"
                 src={@preview_img}
                 media={@media}
@@ -74,7 +74,7 @@
                       {#match favicon_url when is_binary(favicon_url)}
                         <LazyImage
                           parent_id={deterministic_dom_id(__MODULE__, id(@media), "icon", @parent_id)}
-                          class="w-full h-full rounded-md object-contain cursor-pointer m-image bg-base-200"
+                          class="w-full h-full rounded-box object-contain cursor-pointer m-image bg-base-200"
                           fallback_class="size-8 text-muted"
                           src={favicon_url}
                           media={@media}

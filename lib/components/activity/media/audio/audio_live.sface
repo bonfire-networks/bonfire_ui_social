@@ -3,7 +3,7 @@
     {!-- artwork, or an audio glyph when there's no cover image --}
     <div
       data-id="media_img"
-      class="grid flex-shrink-0 size-11 overflow-hidden rounded-md place-items-center bg-base-300 text-primary"
+      class="grid flex-shrink-0 size-11 overflow-hidden rounded-box place-items-center bg-base-300 text-primary"
     >
       {#case MediaLive.preview_img(@media)}
         {#match img when is_binary(img) and img != ""}

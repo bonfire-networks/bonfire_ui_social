@@ -1,5 +1,5 @@
 {!-- {#if e(@activity, :replied, :thread_id, nil) && e(@activity, :replied, :thread_id, nil) != e(@activity, :replied, :reply_to_id, nil) && e(@activity, :replied, :thread_post_content, nil) }
-  <div class="p-4 m-3 rounded-md bg-blue-50">
+  <div class="p-4 m-3 rounded-box bg-blue-50">
     <div class="flex">
       <div class="flex-1 text-center md:flex md:justify-between">
         <p class="flex-1 block text-sm text-blue-700">

@@ -154,7 +154,7 @@
                     <div
                       x-show={"currentIndex === #{counter}"}
                       id={deterministic_dom_id("carousel-sensitive-backdrop", id(m), "media", @parent_id)}
-                      class="absolute inset-0 backdrop-blur-xl bg-black/60 z-40 rounded-md"
+                      class="absolute inset-0 backdrop-blur-xl bg-black/60 z-40"
                     />
                   {/if}
 
