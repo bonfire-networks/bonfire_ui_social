@@ -24,9 +24,16 @@ defmodule Bonfire.UI.Social.WidgetTrendingDomIdsTest do
     })
 
     # the dashboard's feed is off unless the user turns it on
-    Bonfire.Common.Settings.put([Bonfire.Web.Views.DashboardLive, :include, :feed], true,
-      current_user: me
-    )
+    {:ok, %{__context__: %{current_user: me}}} =
+      Bonfire.Common.Settings.put([Bonfire.Web.Views.DashboardLive, :include, :feed], true,
+        current_user: me
+      )
+
+    # a feed my public post is in: with none chosen, the widget shows the first of my feeds, which in some flavours is My groups
+    {:ok, %{__context__: %{current_user: me}}} =
+      Bonfire.Common.Settings.put([Bonfire.UI.Social.WidgetFeedLive, :feed], :local,
+        current_user: me
+      )
 
     {:ok, view, _html} = live(conn(user: me, account: account), "/dashboard")
     html = render_async(view)
