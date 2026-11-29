@@ -19,7 +19,7 @@
 
   <div
     data-role="comment-pin"
-    class="hidden size-4 bg-primary/70 rounded-md absolute top-4.5 left-2.5"
+    class="hidden size-4 bg-primary/70 rounded-box absolute top-4.5 left-2.5"
   >
   </div>
 

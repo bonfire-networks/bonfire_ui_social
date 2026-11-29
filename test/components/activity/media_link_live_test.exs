@@ -73,7 +73,8 @@ defmodule Bonfire.UI.Social.Activity.MediaLinkLiveTest do
     assert preview_img == nil
     assert html =~ ~s(data-id="media_favicon")
     assert html =~ "size-10 shrink-0"
-    assert html =~ "w-full h-full rounded-md object-contain"
+    # the theme's box radius (was a fixed rounded-md)
+    assert html =~ "w-full h-full rounded-box object-contain"
     assert html =~ "text-pretty max-w-prose"
     refute html =~ "max-w-[120px] w-full h-full"
     refute html =~ "object-cover rounded-l-lg"

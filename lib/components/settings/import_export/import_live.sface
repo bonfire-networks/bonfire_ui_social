@@ -7,7 +7,7 @@
         <h2 class="type-heading">{l("Import Data")}</h2>
       </div> --}
 
-      <div class="p-4 mb-0 rounded-md bg-info/10">
+      <div class="p-4 mb-0 rounded-box bg-info/10">
         <div class="flex">
           <div class="flex-shrink-0">
             <div iconify="ph:info-fill" class="size-5 text-info" aria-hidden="true" />
@@ -189,7 +189,7 @@
 
         <div x-show="open" x-cloak x-collapse>
           <div class="prose prose-sm mt-6" />
-          <div class="p-4 mt-4 mb-0 rounded-md bg-warning/10">
+          <div class="p-4 mt-4 mb-0 rounded-box bg-warning/10">
             <div class="flex">
               <div class="flex-shrink-0">
                 <#Icon solid="InformationCircle" class="size-5 text-warning" />
@@ -241,7 +241,7 @@
       </div>
 
       <div class="m-4">
-        <div class="p-4 mb-0 rounded-md bg-info/10">
+        <div class="p-4 mb-0 rounded-box bg-info/10">
           <div class="flex items-center">
             <div class="flex-shrink-0">
               <div iconify="ph:info-fill" class="size-5 text-info" aria-hidden="true" />

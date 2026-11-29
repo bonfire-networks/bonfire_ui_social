@@ -40,7 +40,7 @@
                     <div class="size-3.5 shrink-0">
                       <LazyImage
                         parent_id={deterministic_dom_id("trending_link_favicon", media.path)}
-                        class="size-3.5 rounded-sm object-contain"
+                        class="size-3.5 rounded-box object-contain"
                         fallback_class="size-3.5"
                         src={favicon_url}
                         media={media}
