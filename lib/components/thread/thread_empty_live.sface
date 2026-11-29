@@ -2,12 +2,17 @@
   <div class="flex items-center justify-center size-14 rounded-full bg-fill ring-1 ring-base-content/10">
     <#Icon iconify="ph:chat-circle-dots-fill" class="size-7 text-muted" aria-hidden="true" />
   </div>
-  {#case @showing_within}
-    {#match :thread_embed}
-      <p class="mt-4 text-base font-medium text-base-content">{l("No comments yet")}</p>
-      <p class="mt-1 max-w-sm text-sm text-muted">{l("Start the conversation by posting the first comment.")}</p>
-    {#match _}
-      <p class="mt-4 text-base font-medium text-base-content">{l("No replies yet")}</p>
-      <p class="mt-1 max-w-sm text-sm text-muted">{l("Be the first to share your thoughts.")}</p>
-  {/case}
+  {#if @conversation}
+    <p class="mt-4 text-base font-medium text-base-content">{l("No replies yet")}</p>
+    <p class="mt-1 max-w-sm text-sm text-muted">{l("Reply below to continue the conversation.")}</p>
+  {#else}
+    {#case @showing_within}
+      {#match :thread_embed}
+        <p class="mt-4 text-base font-medium text-base-content">{l("No comments yet")}</p>
+        <p class="mt-1 max-w-sm text-sm text-muted">{l("Start the conversation by posting the first comment.")}</p>
+      {#match _}
+        <p class="mt-4 text-base font-medium text-base-content">{l("No replies yet")}</p>
+        <p class="mt-1 max-w-sm text-sm text-muted">{l("Be the first to share your thoughts.")}</p>
+    {/case}
+  {/if}
 </div>

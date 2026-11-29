@@ -11,6 +11,7 @@ defmodule Bonfire.UI.Social.DiscussionLive do
      |> assign(
        page_title: l("Discussion"),
        thread_title: "Discussion",
+       conversation?: false,
        page: "discussion",
        showing_within: :thread,
        # search_placeholder: l("Search this discussion"),

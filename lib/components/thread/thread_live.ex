@@ -46,6 +46,7 @@ defmodule Bonfire.UI.Social.ThreadLive do
   prop sort_order, :any, default: false
   prop showing_within, :atom, default: :thread
   prop hide_thread_stats, :boolean, default: false
+  prop conversation, :boolean, default: false
   prop loading, :boolean, default: false
 
   prop activity_inception, :any, default: nil

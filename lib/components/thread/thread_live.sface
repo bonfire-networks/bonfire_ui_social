@@ -17,6 +17,7 @@
     thread_like_count={@thread_like_count}
     thread_quote_count={@thread_quote_count}
     thread_id={@thread_id}
+    hide_counts={@conversation}
   >
     <Bonfire.UI.Social.ThreadControlsLive
       event_target={@myself}
@@ -38,6 +39,7 @@
           <StatelessComponent
             module={maybe_component(Bonfire.UI.Social.ThreadEmptyLive, @__context__)}
             showing_within={@showing_within}
+            conversation={@conversation}
           />
         {/if}
 

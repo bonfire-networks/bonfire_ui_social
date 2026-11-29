@@ -7,6 +7,7 @@
     {!-- Left: reaction counts, folded into this row so the thread has one
          metadata band rather than a separate bordered one above it --}
     <StatelessComponent
+      :if={!@hide_counts}
       module={maybe_component(Bonfire.UI.Social.Activity.FediverseReactionsLive, @__context__)}
       object={@object}
       boost_count={@thread_boost_count}

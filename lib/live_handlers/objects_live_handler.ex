@@ -243,9 +243,15 @@ defmodule Bonfire.Social.Objects.LiveHandler do
 
     thread_id = e(activity, :replied, :thread, :id, nil) || id
     thread_title = e(activity, :replied, :thread_named, :name, nil)
+    conversation? = conversation?(object)
 
     socket
     |> assign_generic(
+      # a direct message's page: titled as a conversation, without boost and like counts; other pages keep the title their view set
+      if(conversation?, do: [page_title: l("Conversation")], else: [])
+    )
+    |> assign_generic(
+      conversation?: conversation?,
       object_id: id,
       object_loaded: true,
       object_not_permitted: nil,
@@ -320,6 +326,9 @@ defmodule Bonfire.Social.Objects.LiveHandler do
   TODO: a bell in a direct message could quiet the thread, or follow only one branch of it, once its replies notify through bells and a bell turned off quiets the replies addressed to you there.
   """
   def thread_bell?(object), do: Types.object_type(object) != Bonfire.Data.Social.Message
+
+  @doc "Whether this object is a direct message, whose page reads as a private conversation rather than a public thread."
+  def conversation?(object), do: Types.object_type(object) == Bonfire.Data.Social.Message
 
   def thread_bell_aside(thread_id, id_prefix \\ "thread_bell")
 

@@ -10,6 +10,7 @@
     object={@object}
     post_id={@post_id}
     showing_within={:thread}
+    conversation={@conversation?}
     thread_id={@thread_id}
     reply_id={@reply_id}
     include_path_ids={@include_path_ids}
