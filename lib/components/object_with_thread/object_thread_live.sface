@@ -123,6 +123,7 @@
           showing_within={@showing_within || :thread}
           activity_inception={@activity_inception}
           hide_thread_stats={@hide_thread_stats}
+          conversation={@conversation}
         />
       </div>
     </div>
