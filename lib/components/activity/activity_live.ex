@@ -349,6 +349,9 @@ defmodule Bonfire.UI.Social.ActivityLive do
     reply_to_top_of_thread? =
       not is_nil(thread_id) and thread_id == e(reply_to, :object, :id, nil)
 
+    conversation? =
+      Bonfire.Social.Objects.LiveHandler.conversation?(object || e(activity, :object, nil))
+
     [
       thread_id: thread_id,
       object_id: thread_id || object_id,
@@ -375,6 +378,9 @@ defmodule Bonfire.UI.Social.ActivityLive do
           else: []
         ),
       modal_component: Bonfire.UI.Social.ObjectThreadLive,
+      # a direct message previews as a conversation, as its page does (`Bonfire.Social.Objects.LiveHandler.conversation?/1`): the header title, and no boost and like counts
+      conversation: conversation?,
+      activity_type: if(conversation?, do: l("Conversation")),
       modal_component_stateful?: true,
       check_object_boundary: true,
       # ^ enable stateful and boundary check for thread preview modal so that the user cannot read something they are allowed to see/discover but not allowed to read
