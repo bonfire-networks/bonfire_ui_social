@@ -49,17 +49,20 @@
 
   {#for {days, label} <- default_options()}
     <li>
-      <a
+      <button
+        type="button"
+        role="menuitemradio"
+        aria-checked={if @current_value == days, do: "true", else: "false"}
         phx-click="set_filter"
         phx-value-time_limit={days}
         phx-target={@event_target}
-        class="flex gap-3 px-2 text-base-content justify-between items-center"
+        class="w-full flex gap-3 px-2 text-base-content justify-between items-center"
       >
         {label}
-        <div class="size-5 flex items-center justify-center border border-divider rounded-full">
+        <div class="size-5 flex items-center justify-center border border-divider rounded-full" aria-hidden="true">
           <span :if={@current_value == days} class="size-3.5 bg-primary rounded-full" />
         </div>
-      </a>
+      </button>
     </li>
   {/for}
 </Dropdown>
