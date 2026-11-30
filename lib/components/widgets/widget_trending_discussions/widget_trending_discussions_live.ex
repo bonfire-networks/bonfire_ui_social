@@ -21,7 +21,8 @@ defmodule Bonfire.UI.Social.WidgetTrendingDiscussionsLive do
   )
 
   @doc "The layout the viewer chose: `\"stacked\"`, else `\"carousel\"`."
-  def layout(context), do: Bonfire.UI.Common.WidgetLayoutLive.layout(__MODULE__, context, "carousel")
+  def layout(context),
+    do: Bonfire.UI.Common.WidgetLayoutLive.layout(__MODULE__, context, "carousel")
 
   prop limit, :integer, default: 3
   prop widget_title, :string, default: nil
