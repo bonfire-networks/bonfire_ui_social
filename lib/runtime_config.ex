@@ -15,6 +15,10 @@ defmodule Bonfire.UI.Social.RuntimeConfig do
 
     config :bonfire_ui_social, Bonfire.UI.Social.ThreadLive, thread_mode: :nested
 
+    # the verbs whose activities have their edge loaded with the page's cards, because what such an activity was for (a like carrying an emoji, a join answering an event) is only on its edge
+    config :bonfire_ui_social, Bonfire.Social.Feeds.LiveHandler,
+      postload_edge_verbs: [:like, :join]
+
     # How the dashboard's "Top discussions" block words itself. `module:` makes this extension's gettext domain the one the phrases are looked up in, which is where `l/1` extracts them (and where the old strings were translated)
     config :bonfire_common, Bonfire.Common.Vocabulary,
       kinds: [

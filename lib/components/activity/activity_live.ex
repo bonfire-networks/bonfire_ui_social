@@ -1933,13 +1933,18 @@ defmodule Bonfire.UI.Social.ActivityLive do
       deterministic_dom_id("quote_request_quoted", object, activity_inception, id(activity))
 
     [
-      # Header: "nikita wants to quote your post"
+      # Header: "nikita wants to quote your post", or "nikita quoted your post" once approved. Only the header's wording changes: the row stays a `:quote_request` for chips, pushes and the footer
       {Bonfire.UI.Social.Activity.SubjectMinimalLive,
        %{
          subject_id: id(quoter),
          subjects_more: e(activity, :subjects_more, []),
          profile: quoter_profile,
-         character: quoter_character
+         character: quoter_character,
+         experienced_as:
+           if(e(activity, :edge, :request, :accepted_at, nil),
+             do: :quote_accepted,
+             else: experience
+           )
        }},
       # Quoter's subject line (with avatar), which is about the quote post they wrote rather than about the asking
       {Bonfire.UI.Social.Activity.SubjectLive,
@@ -1990,6 +1995,18 @@ defmodule Bonfire.UI.Social.ActivityLive do
          subjects_more: e(activity, :subjects_more, []),
          profile: e(activity, :subject, :profile, nil),
          character: e(activity, :subject, :character, nil)
+       }}
+    ] ++ dated_by_object(component_activity_maybe_creator(activity, object, object_type))
+  end
+
+  # an approved ask to quote, read by the one who asked: a header naming who approved it (the author of the quoted post, which is the activity's object), above the quoted post. The activity's own subject is the asker's quoting post, so it cannot name them
+  def component_activity_subject(:quote, activity, object, object_type, :notifications, _, _) do
+    [
+      {Bonfire.UI.Social.Activity.SubjectMinimalLive,
+       %{
+         subject_id: e(object, :created, :creator_id, nil),
+         profile: e(object, :created, :creator, :profile, nil),
+         character: e(object, :created, :creator, :character, nil)
        }}
     ] ++ dated_by_object(component_activity_maybe_creator(activity, object, object_type))
   end

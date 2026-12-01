@@ -8,7 +8,7 @@ defmodule Bonfire.UI.Social.QuoteApprovedNotificationTest do
   alias Bonfire.Posts
   alias Bonfire.Social.Quotes
 
-  test "an approved quote reads as approved, not as an ask, in the quoter's Latest and Requests views" do
+  test "an approved quote reads as approved, not as an ask, in the quoter's Latest and Requests views and in the quoted author's Requests view" do
     account = fake_account!()
     alice = fake_user!(account)
     bob = fake_user!(account)
@@ -35,9 +35,43 @@ defmodule Bonfire.UI.Social.QuoteApprovedNotificationTest do
       conn(user: bob, account: account)
       |> visit(path)
       |> wait_async()
-      # the row is the quoting post's own card, so what it was for is the kind the row carries
+      # what it was for is the kind the row carries
       |> assert_has("[data-id=feed] article[data-experienced-as=quote]")
       |> refute_has("[data-id=feed] article[data-experienced-as=quote_request]")
+      # the quoted post's body shows in Latest. The Requests chip loads no object content for any ask ("Requests for Me" in the feed presets), so there the header alone says what happened
+      |> then(fn session ->
+        if path == "/notifications",
+          do:
+            assert_has(session, "[data-id=feed] article[data-experienced-as=quote]",
+              text: "worth quoting"
+            ),
+          else: session
+      end)
+      # the row says what happened and who approved it, rather than only showing a post
+      |> assert_has(
+        "[data-id=feed] article[data-experienced-as=quote] [data-role=notification_subject]",
+        text: alice.profile.name
+      )
+      |> assert_has(
+        "[data-id=feed] article[data-experienced-as=quote] [data-role=notification_subject]",
+        text: "approved your quote"
+      )
     end
+
+    # the quoted author's row no longer words it as an ask once they approved it
+    conn(user: alice, account: account)
+    |> visit("/notifications/requests")
+    |> wait_async()
+    |> assert_has("[data-id=feed] article[data-experienced-as=quote_request]",
+      text: "Quote accepted"
+    )
+    |> assert_has(
+      "[data-id=feed] article[data-experienced-as=quote_request] [data-role=notification_subject]",
+      text: "quoted your post"
+    )
+    |> refute_has(
+      "[data-id=feed] article[data-experienced-as=quote_request] [data-role=notification_subject]",
+      text: "wants to quote your post"
+    )
   end
 end

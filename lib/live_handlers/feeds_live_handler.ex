@@ -2678,6 +2678,8 @@ defmodule Bonfire.Social.Feeds.LiveHandler do
       # |> debug("list_of_activities pre-postload")
       |> preload_activity_and_object_assocs([:object], opts)
 
+    activities = preload_edges_of_verbs(activities)
+
     list_of_activities =
       activities
       |> Map.new(fn activity -> {id(activity) || id(e(activity, :object, nil)), activity} end)
@@ -2739,6 +2741,41 @@ defmodule Bonfire.Social.Feeds.LiveHandler do
         # ActivityLive.assigns_from_activity(list_of_activities[component.object_id] || component.activity)
       }
     end)
+  end
+
+  # What an activity was for can be told only by its edge for some verbs (a like carrying an emoji, a join that answers an event: see `Bonfire.Social.Activities.experienced_as/3`), so the activities of those verbs (`:postload_edge_verbs`) that do not carry their edge get it here: one query for the page, and none when the page has no such activity.
+  defp preload_edges_of_verbs(activities) do
+    import Ecto.Query, only: [from: 2]
+
+    verb_ids =
+      Bonfire.Common.Config.get([__MODULE__, :postload_edge_verbs], [:like, :join])
+      |> Enum.map(&Bonfire.Boundaries.Verbs.get_id/1)
+      |> Enum.reject(&is_nil/1)
+
+    ids =
+      for %{id: id, verb_id: verb_id} = activity <- activities,
+          verb_id in verb_ids,
+          is_nil(Map.get(activity, :edge)) or
+            match?(%Ecto.Association.NotLoaded{}, Map.get(activity, :edge)),
+          do: id
+
+    case ids do
+      [] ->
+        activities
+
+      ids ->
+        edges =
+          from(e in Bonfire.Data.Edges.Edge, where: e.id in ^ids)
+          |> repo().all()
+          |> Map.new(&{&1.id, &1})
+
+        Enum.map(activities, fn activity ->
+          case edges[Map.get(activity, :id)] do
+            nil -> activity
+            edge -> Map.put(activity, :edge, edge)
+          end
+        end)
+    end
   end
 
   # @decorate time()
