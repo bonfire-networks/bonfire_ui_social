@@ -59,7 +59,8 @@
     <button
       type="button"
       role="menuitemradio"
-      aria-checked={if e(@feed_filters, :sort_by, :date_created) == :date_created and e(@feed_filters, :sort_order, :desc) == :desc, do: "true", else: "false"}
+      aria-checked={if e(@feed_filters, :sort_by, :date_created) == :date_created and
+           e(@feed_filters, :sort_order, :desc) == :desc, do: "true", else: "false"}
       phx-click="set_filter"
       phx-value-sort_by="date_created"
       phx-value-sort_order="desc"
@@ -67,7 +68,10 @@
       class="w-full flex gap-3 px-2 text-base-content justify-between items-center"
     >
       {l("Most recent")}
-      <div class="size-5 flex items-center justify-center border border-divider rounded-full" aria-hidden="true">
+      <div
+        class="size-5 flex items-center justify-center border border-divider rounded-full"
+        aria-hidden="true"
+      >
         {#if e(@feed_filters, :sort_by, :date_created) == :date_created and
             e(@feed_filters, :sort_order, :desc) == :desc}
           <span class="size-3.5 bg-primary rounded-full" />
@@ -79,7 +83,9 @@
     <button
       type="button"
       role="menuitemradio"
-      aria-checked={if e(@feed_filters, :sort_by, nil) == :date_created and e(@feed_filters, :sort_order, nil) == :asc, do: "true", else: "false"}
+      aria-checked={if e(@feed_filters, :sort_by, nil) == :date_created and e(@feed_filters, :sort_order, nil) == :asc,
+        do: "true",
+        else: "false"}
       phx-click="set_filter"
       phx-value-sort_by="date_created"
       phx-value-sort_order="asc"
@@ -87,7 +93,10 @@
       class="w-full flex gap-3 justify-between items-center px-2 text-base-content"
     >
       {l("Least recent")}
-      <div class="size-5 flex items-center justify-center border border-divider rounded-full" aria-hidden="true">
+      <div
+        class="size-5 flex items-center justify-center border border-divider rounded-full"
+        aria-hidden="true"
+      >
         {#if e(@feed_filters, :sort_by, nil) == :date_created and e(@feed_filters, :sort_order, nil) == :asc}
           <span class="size-3.5 bg-primary rounded-full" />
         {/if}
@@ -99,7 +108,9 @@
     <button
       type="button"
       role="menuitemradio"
-      aria-checked={if e(@feed_filters, :sort_by, nil) == :reply_count and e(@feed_filters, :sort_order, nil) == :desc, do: "true", else: "false"}
+      aria-checked={if e(@feed_filters, :sort_by, nil) == :reply_count and e(@feed_filters, :sort_order, nil) == :desc,
+        do: "true",
+        else: "false"}
       phx-click="set_filter"
       phx-value-sort_by="reply_count"
       phx-value-sort_order="desc"
@@ -107,7 +118,10 @@
       class="w-full flex justify-between items-center gap-3 px-2 text-base-content"
     >
       {l("Most replied")}
-      <div class="size-5 flex items-center justify-center border border-divider rounded-full" aria-hidden="true">
+      <div
+        class="size-5 flex items-center justify-center border border-divider rounded-full"
+        aria-hidden="true"
+      >
         {#if e(@feed_filters, :sort_by, nil) == :reply_count and e(@feed_filters, :sort_order, nil) == :desc}
           <span class="size-3.5 bg-primary rounded-full" />
         {/if}
@@ -118,7 +132,9 @@
     <button
       type="button"
       role="menuitemradio"
-      aria-checked={if e(@feed_filters, :sort_by, nil) == :reply_count and e(@feed_filters, :sort_order, nil) == :asc, do: "true", else: "false"}
+      aria-checked={if e(@feed_filters, :sort_by, nil) == :reply_count and e(@feed_filters, :sort_order, nil) == :asc,
+        do: "true",
+        else: "false"}
       phx-click="set_filter"
       phx-value-sort_by="reply_count"
       phx-value-sort_order="asc"
@@ -126,7 +142,10 @@
       class="w-full flex gap-3 justify-between items-center px-2 text-base-content"
     >
       {l("Least replied")}
-      <div class="size-5 flex items-center justify-center border border-divider rounded-full" aria-hidden="true">
+      <div
+        class="size-5 flex items-center justify-center border border-divider rounded-full"
+        aria-hidden="true"
+      >
         {#if e(@feed_filters, :sort_by, nil) == :reply_count and e(@feed_filters, :sort_order, nil) == :asc}
           <span class="size-3.5 bg-primary rounded-full" />
         {/if}
@@ -139,7 +158,9 @@
       <button
         type="button"
         role="menuitemradio"
-        aria-checked={if e(@feed_filters, :sort_by, nil) == :boost_count and e(@feed_filters, :sort_order, nil) == :desc, do: "true", else: "false"}
+        aria-checked={if e(@feed_filters, :sort_by, nil) == :boost_count and e(@feed_filters, :sort_order, nil) == :desc,
+          do: "true",
+          else: "false"}
         phx-click="set_filter"
         phx-value-sort_by="boost_count"
         phx-value-sort_order="desc"
@@ -147,7 +168,10 @@
         class="w-full flex justify-between items-center gap-3 px-2 text-base-content"
       >
         {l("Most boosted")}
-        <div class="size-5 flex items-center justify-center border border-divider rounded-full" aria-hidden="true">
+        <div
+          class="size-5 flex items-center justify-center border border-divider rounded-full"
+          aria-hidden="true"
+        >
           {#if e(@feed_filters, :sort_by, nil) == :boost_count and e(@feed_filters, :sort_order, nil) == :desc}
             <span class="size-3.5 bg-primary rounded-full" />
           {/if}
@@ -158,7 +182,9 @@
       <button
         type="button"
         role="menuitemradio"
-        aria-checked={if e(@feed_filters, :sort_by, nil) == :boost_count and e(@feed_filters, :sort_order, nil) == :asc, do: "true", else: "false"}
+        aria-checked={if e(@feed_filters, :sort_by, nil) == :boost_count and e(@feed_filters, :sort_order, nil) == :asc,
+          do: "true",
+          else: "false"}
         phx-click="set_filter"
         phx-value-sort_by="boost_count"
         phx-value-sort_order="asc"
@@ -166,7 +192,10 @@
         class="w-full flex justify-between items-center gap-3 px-2 text-base-content"
       >
         {l("Least boosted")}
-        <div class="size-5 flex items-center justify-center border border-divider rounded-full" aria-hidden="true">
+        <div
+          class="size-5 flex items-center justify-center border border-divider rounded-full"
+          aria-hidden="true"
+        >
           {#if e(@feed_filters, :sort_by, nil) == :boost_count and e(@feed_filters, :sort_order, nil) == :asc}
             <span class="size-3.5 bg-primary rounded-full" />
           {/if}
@@ -178,7 +207,9 @@
       <button
         type="button"
         role="menuitemradio"
-        aria-checked={if e(@feed_filters, :sort_by, nil) == :like_count and e(@feed_filters, :sort_order, nil) == :desc, do: "true", else: "false"}
+        aria-checked={if e(@feed_filters, :sort_by, nil) == :like_count and e(@feed_filters, :sort_order, nil) == :desc,
+          do: "true",
+          else: "false"}
         phx-click="set_filter"
         phx-value-sort_by="like_count"
         phx-value-sort_order="desc"
@@ -186,7 +217,10 @@
         class="w-full flex gap-3 px-2 justify-between items-center text-base-content"
       >
         {l("Most liked")}
-        <div class="size-5 flex items-center justify-center border border-divider rounded-full" aria-hidden="true">
+        <div
+          class="size-5 flex items-center justify-center border border-divider rounded-full"
+          aria-hidden="true"
+        >
           {#if e(@feed_filters, :sort_by, nil) == :like_count and e(@feed_filters, :sort_order, nil) == :desc}
             <span class="size-3.5 bg-primary rounded-full" />
           {/if}
@@ -197,7 +231,9 @@
       <button
         type="button"
         role="menuitemradio"
-        aria-checked={if e(@feed_filters, :sort_by, nil) == :like_count and e(@feed_filters, :sort_order, nil) == :asc, do: "true", else: "false"}
+        aria-checked={if e(@feed_filters, :sort_by, nil) == :like_count and e(@feed_filters, :sort_order, nil) == :asc,
+          do: "true",
+          else: "false"}
         phx-click="set_filter"
         phx-value-sort_by="like_count"
         phx-value-sort_order="asc"
@@ -205,7 +241,10 @@
         class="w-full flex justify-between items-center gap-3 px-2 text-base-content"
       >
         {l("Least liked")}
-        <div class="size-5 flex items-center justify-center border border-divider rounded-full" aria-hidden="true">
+        <div
+          class="size-5 flex items-center justify-center border border-divider rounded-full"
+          aria-hidden="true"
+        >
           {#if e(@feed_filters, :sort_by, nil) == :like_count and e(@feed_filters, :sort_order, nil) == :asc}
             <span class="size-3.5 bg-primary rounded-full" />
           {/if}

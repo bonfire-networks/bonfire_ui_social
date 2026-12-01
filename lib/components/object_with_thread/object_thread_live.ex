@@ -20,6 +20,7 @@ defmodule Bonfire.UI.Social.ObjectThreadLive do
   prop sort_order, :any, default: nil
   prop activity_inception, :any, default: nil
   prop hide_thread_stats, :boolean, default: false
+
   # a direct message: the thread reads as a private conversation (set where the object loads, `Bonfire.Social.Objects.LiveHandler.conversation?/1`)
   prop conversation, :boolean, default: false
 

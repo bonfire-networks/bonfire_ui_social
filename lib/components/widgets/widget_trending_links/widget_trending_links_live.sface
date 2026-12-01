@@ -5,7 +5,6 @@
         {#for media <- links}
           <article class="widget-row">
             <div class="flex min-w-0 flex-1 flex-col gap-1">
-
               <div class="flex items-center gap-1.5 min-w-0 type-caption text-subtle">
                 {#case e(media, :metadata, "favicon", nil) || Bonfire.Files.FaviconStore.favicon_url(media.path)}
                   {#match favicon_url when is_binary(favicon_url)}
