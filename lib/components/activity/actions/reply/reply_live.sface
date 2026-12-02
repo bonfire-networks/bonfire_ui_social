@@ -28,8 +28,9 @@
       />
       <span
         data-role="reply_count"
-        :if={show_activity_counts?(@show_counts, @__context__) && e(@reply_count, 0) > 0}
-        class="text-xs text-muted tabular-nums"
+        :if={show_activity_counts?(@show_counts, @__context__)}
+        class={"text-xs text-muted tabular-nums min-w-[2ch]", invisible: e(@reply_count, 0) == 0}
+        aria-hidden={if e(@reply_count, 0) == 0, do: "true"}
       >
         {@reply_count}
       </span>
@@ -54,13 +55,32 @@
         </span>
         <span
           data-role="reply_count"
-          :if={show_activity_counts?(@show_counts, @__context__) && e(@reply_count, 0) > 0}
-          class="text-xs text-muted tabular-nums"
+          :if={show_activity_counts?(@show_counts, @__context__)}
+          class={"text-xs text-muted tabular-nums min-w-[2ch]", invisible: e(@reply_count, 0) == 0}
+          aria-hidden={if e(@reply_count, 0) == 0, do: "true"}
         >
           {@reply_count}
         </span>
       {#else}
-        <span class="loading loading-spinner loading-sm text-muted" />
+        {!-- same box as the button that replaces it --}
+        <.icon_button
+          icon="ph:arrow-bend-up-left"
+          icon_class="size-4.5"
+          aria_label={lc("verb: action", "Reply", [], :bonfire_social)}
+          variant="ghost"
+          size="sm"
+          loading
+          class="text-muted"
+          data-role="reply_loading"
+          data-id="action_reply"
+        />
+        <span
+          :if={show_activity_counts?(@show_counts, @__context__)}
+          class={"text-xs text-muted tabular-nums min-w-[2ch]", invisible: e(@reply_count, 0) == 0}
+          aria-hidden={if e(@reply_count, 0) == 0, do: "true"}
+        >
+          {@reply_count}
+        </span>
       {/if}
   {/case}
 </div>
