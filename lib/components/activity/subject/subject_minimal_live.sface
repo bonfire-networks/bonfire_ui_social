@@ -29,7 +29,8 @@
           </p>
           <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
             <LinkLive to={path(@object)} class="font-medium link link-hover focus-ring break-words">
-              {e(@object, :profile, :name, nil) || e(@object, :name, nil) || l("Group")}
+              {e(@object, :profile, :name, nil) || e(@object, :name, nil) ||
+                e(@object, :post_content, :name, nil) || l("Group")}
             </LinkLive>
             <span class="text-sm text-muted">
               <Bonfire.UI.Social.Activity.DateAgoLive

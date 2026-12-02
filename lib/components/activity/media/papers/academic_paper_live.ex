@@ -24,6 +24,17 @@ defmodule Bonfire.UI.Social.Activity.AcademicPaperLive do
     end
   end
 
+  @doc "Returns the first of `keys` in an author map that resolves to a string, so nested author objects (eg. `%{\"name\" => \"Nature magazine\", \"biography\" => ...}`) render their name and not the whole map."
+  def author_name_part(author, keys) when is_map(author) do
+    Enum.find_value(keys, &text_value(Map.get(author, &1)))
+  end
+
+  def author_name_part(_, _), do: nil
+
+  defp text_value(value) when is_binary(value), do: value
+  defp text_value(%{"name" => name}), do: text_value(name)
+  defp text_value(_), do: nil
+
   def extract_doi_from_orcid(metadata) when is_map(metadata) do
     metadata
     |> e("external-ids", "external-id", [])

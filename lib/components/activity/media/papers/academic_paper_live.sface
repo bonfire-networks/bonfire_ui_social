@@ -39,8 +39,8 @@
                             e(@metadata, "citation_author", nil)
                         )
                       )}{if i != 0, do: ","}
-                    {e(author, "given", nil) || e(author, "firstName", nil)}
-                    {e(author, "family", nil) || e(author, "lastName", nil) || e(author, "name", nil) ||
+                    {author_name_part(author, ["given", "firstName"])}
+                    {author_name_part(author, ["family", "lastName", "name"]) ||
                       if(is_binary(author), do: author)}{/for}
 
                   {#case (e(@metadata, "datePublished", nil) ||
