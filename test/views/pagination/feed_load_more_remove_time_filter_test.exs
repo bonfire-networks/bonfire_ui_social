@@ -176,7 +176,21 @@ defmodule Bonfire.UI.Social.Feeds.LoadMoreRemoveTimeFilterTest do
     # end
 
     test "As a logged-in user, when I click the load_all_time button with non-date sorting, it should reload the feed with no time limit",
-         %{alice: alice, account: account, total_posts: total_posts, limit: limit} do
+         %{alice: alice, account: account, total_posts: total_posts, limit: limit} = context do
+      # a feed sorted by likes lists only posts with at least one like, so every post gets one
+      liker = fake_user!()
+
+      for key <- [
+            :today_post,
+            :two_days_ago_post,
+            :three_days_ago_post,
+            :week_old_post,
+            :month_old_post,
+            :old_post
+          ] do
+        {:ok, _} = Likes.like(liker, context[key])
+      end
+
       conn = conn(user: alice, account: account)
 
       # Visit feed with time_limit=1 and non-date sorting via URL params (the time range control

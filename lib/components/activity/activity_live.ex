@@ -2403,7 +2403,7 @@ defmodule Bonfire.UI.Social.ActivityLive do
         id: activity_id,
         reply_to:
           %{
-            post_content: %{id: _id} = reply_to_post_content,
+            post_content: %{id: _id},
             created: %{
               creator: %{
                 character: %{id: creator_id} = _subject_character,
