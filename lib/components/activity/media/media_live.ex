@@ -305,8 +305,6 @@ defmodule Bonfire.UI.Social.Activity.MediaLive do
   def is_supported_audio_format?(url, media_type),
     do: is_audio?(url, media_type) and String.ends_with?(media_type || "", @audio_formats)
 
-  def is_supported_audio_format?(_url, _), do: false
-
   def is_gif?(url), do: Files.has_extension?(url || "", [".gif"])
 
   def is_gif?(url, media_type),
@@ -413,7 +411,7 @@ defmodule Bonfire.UI.Social.Activity.MediaLive do
   defp fetch_creator_profile("@" <> normalized_handle, article_url),
     do: fetch_creator_profile(normalized_handle, article_url)
 
-  defp fetch_creator_profile(handle, article_url) do
+  defp fetch_creator_profile(handle, article_url) when is_binary(handle) do
     case ActivityPub.Actor.get_cached_or_fetch(username: handle) do
       {:ok, actor} ->
         # Check domain verification if article_url is provided
