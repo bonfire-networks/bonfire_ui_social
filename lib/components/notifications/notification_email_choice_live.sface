@@ -1,0 +1,79 @@
+<Dropdown
+  id={@id}
+  position="bottom-end"
+  sheet_on_mobile
+  close_on_select
+  label={l("%{type}: email", type: @label)}
+  wrapper_class="w-full"
+  trigger_class={
+    "flex w-full min-h-8 items-center justify-between gap-1 rounded-selector px-2 sm:px-2.5 type-caption font-medium transition-[background-color,transform] duration-150 active:scale-[0.97]",
+    "bg-primary/10 text-primary hover:bg-primary/15": @choice == :instant,
+    "bg-fill text-subtle hover:bg-fill-strong": @choice == :off or (@choice == :digest and @paused?),
+    "bg-fill text-base-content hover:bg-fill-strong": @choice == :digest and !@paused?
+  }
+  trigger_opts={[
+    "data-choice": @choice,
+    title: if(@choice == :digest and @paused?, do: l("The digest is paused until you choose how often it goes out"))
+  ]}
+>
+  <:trigger>
+    {!-- paused: a kind left to a digest that never goes out isn't emailed. Said once, in the Email card above; here the chip is only muted (and its title says why), since an icon on every row read as a column of warnings --}
+    <span>{choice_label(@choice)}</span>
+    <#Icon iconify="ph:caret-down-bold" class="size-3 text-subtle max-sm:hidden" />
+  </:trigger>
+
+  <li>
+    <button
+      type="button"
+      data-id="instant"
+      role="menuitemradio"
+      aria-checked={to_string(@choice == :instant)}
+      phx-click="Bonfire.Common.Settings:set"
+      phx-value-scope={@scope}
+      phx-value-_quiet="true"
+      {...@phx_instant}
+      class="flex w-full items-center gap-3 text-left"
+    >
+      <span class="flex-1">
+        <span class="block type-meta">{l("Instant")}</span>
+        <span class="block type-caption text-muted">{l("As it happens")}</span>
+      </span>
+      <#Icon :if={@choice == :instant} iconify="ph:check-bold" class="size-4 text-primary" />
+    </button>
+  </li>
+  <li>
+    <button
+      type="button"
+      data-id="digest"
+      role="menuitemradio"
+      aria-checked={to_string(@choice == :digest)}
+      phx-click="Bonfire.Common.Settings:delete"
+      phx-value-keys={Enum.join(List.wrap(@keys), ":")}
+      phx-value-scope={@scope}
+      phx-value-_quiet="true"
+      class="flex w-full items-center gap-3 text-left"
+    >
+      <span class="flex-1">
+        <span class="block type-meta">{l("Digest")}</span>
+        <span class="block type-caption text-muted">{if @paused?, do: l("Paused until you choose how often"), else: l("Bundled with the rest")}</span>
+      </span>
+      <#Icon :if={@choice == :digest} iconify="ph:check-bold" class="size-4 text-primary" />
+    </button>
+  </li>
+  <li>
+    <button
+      type="button"
+      data-id="off"
+      role="menuitemradio"
+      aria-checked={to_string(@choice == :off)}
+      phx-click="Bonfire.Common.Settings:set"
+      phx-value-scope={@scope}
+      phx-value-_quiet="true"
+      {...@phx_off}
+      class="flex w-full items-center gap-3 text-left"
+    >
+      <span class="flex-1 type-meta">{l("Off")}</span>
+      <#Icon :if={@choice == :off} iconify="ph:check-bold" class="size-4 text-primary" />
+    </button>
+  </li>
+</Dropdown>

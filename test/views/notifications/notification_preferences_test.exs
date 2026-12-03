@@ -144,7 +144,7 @@ defmodule Bonfire.UI.Social.NotificationPreferencesTest do
 
   describe "the Email column" do
     # each row chooses when that kind is emailed; how often the digest goes out is a separate setting
-    test "offers Off, In the digest and Immediately, in that order, with the digest lit until chosen" do
+    test "offers Instant, Digest and Off, in that order, with Digest chosen until changed" do
       user = fake_user!()
 
       doc =
@@ -153,12 +153,11 @@ defmodule Bonfire.UI.Social.NotificationPreferencesTest do
         })
         |> Floki.parse_document!()
 
-      assert doc
-             |> Floki.find("#notification-pref-react-email button")
-             |> Enum.map(&String.trim(Floki.text(&1))) == ["Off", "Digest", "Instant"]
+      assert Floki.attribute(doc, "#notification-pref-react-email button[data-id]", "data-id") ==
+               ["instant", "digest", "off"]
 
       assert [_] =
-               Floki.find(doc, "#notification-pref-react-email button.active[data-id=default]")
+               Floki.find(doc, "#notification-pref-react-email [data-id=digest][aria-checked=true]")
     end
 
     test "choosing Instant saves it for that kind alone" do
@@ -167,7 +166,7 @@ defmodule Bonfire.UI.Social.NotificationPreferencesTest do
       conn(user: user, account: user.account)
       |> visit("/notifications")
       |> wait_async()
-      |> click_button("#notification-pref-react-email [data-id=enabled]", "Instant")
+      |> click_button("#notification-pref-react-email [data-id=instant]", "Instant")
 
       user = Bonfire.Me.Users.get_current(user.id)
 
@@ -180,7 +179,7 @@ defmodule Bonfire.UI.Social.NotificationPreferencesTest do
              ) == nil
     end
 
-    test "how often the digest comes is one choice below the table, never until changed" do
+    test "how often the digest comes is one choice in the Email card above the table, paused until changed" do
       user = fake_user!()
 
       doc =
@@ -203,7 +202,7 @@ defmodule Bonfire.UI.Social.NotificationPreferencesTest do
       |> visit("/notifications")
       |> wait_async()
       |> within("#notification-email-digest-form", fn session ->
-        select(session, "#notification-email-digest", "Weekly", from: "Email digest")
+        select(session, "#notification-email-digest", "Weekly digest", from: "Email digest")
       end)
 
       assert Bonfire.Common.Settings.get([:notifications, :email_digest], nil,
@@ -220,7 +219,7 @@ defmodule Bonfire.UI.Social.NotificationPreferencesTest do
       |> visit("/notifications")
       |> wait_async()
       |> within("#notification-email-digest-form", fn session ->
-        select(session, "#notification-email-digest", "Weekly", from: "Email digest")
+        select(session, "#notification-email-digest", "Weekly digest", from: "Email digest")
       end)
 
       # one email per account, so the other persona's digest comes as often
@@ -229,8 +228,8 @@ defmodule Bonfire.UI.Social.NotificationPreferencesTest do
              ) in [:weekly, "weekly"]
     end
 
-    test "choosing Never cancels the digest waiting to go out" do
-      # an account that asked for a daily digest, since Never is the default
+    test "choosing Paused cancels the digest waiting to go out" do
+      # an account that asked for a daily digest, since paused (never) is the default
       user = fake_user!()
 
       Bonfire.Common.Settings.put([:notifications, :email_digest], :daily,
@@ -255,7 +254,7 @@ defmodule Bonfire.UI.Social.NotificationPreferencesTest do
       |> visit("/notifications")
       |> wait_async()
       |> within("#notification-email-digest-form", fn session ->
-        select(session, "#notification-email-digest", "Never", from: "Email digest")
+        select(session, "#notification-email-digest", "Digest paused", from: "Email digest")
       end)
 
       assert [] = waiting_digests(account_id)
@@ -268,7 +267,7 @@ defmodule Bonfire.UI.Social.NotificationPreferencesTest do
         conn(user: user, account: user.account)
         |> visit("/notifications")
         |> wait_async()
-        |> click_button("#notification-pref-react-email [data-id=enabled]", "Instant")
+        |> click_button("#notification-pref-react-email [data-id=instant]", "Instant")
 
       # the positive first: the other choice did take
       assert Bonfire.Common.Settings.get([:notifications, :email, :react], nil,
@@ -276,8 +275,8 @@ defmodule Bonfire.UI.Social.NotificationPreferencesTest do
              ) in [true, "true"]
 
       session
-      |> click_button("#notification-pref-react-email [data-id=default]", "Digest")
-      |> assert_has("#notification-pref-react-email button.active[data-id=default]")
+      |> click_button("#notification-pref-react-email [data-id=digest]", "Digest")
+      |> assert_has("#notification-pref-react-email [data-id=digest][aria-checked=true]")
 
       # unset rather than a stored blank, since unset is what the digest means
       assert Bonfire.Common.Settings.get([:notifications, :email, :react], nil,

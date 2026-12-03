@@ -63,16 +63,18 @@ defmodule Bonfire.UI.Social.NotificationPreferencesLive do
 
   def grid_cols(true, true),
     do:
-      "grid-cols-[minmax(9rem,1fr)_5.5rem_3rem_9rem] sm:grid-cols-[minmax(9rem,1fr)_8rem_5rem_11rem]"
+      "gap-2 grid-cols-[minmax(5rem,1fr)_2.25rem_2.25rem_5.25rem] sm:gap-3 sm:grid-cols-[minmax(9rem,1fr)_4.5rem_4.5rem_7rem]"
 
   def grid_cols(true, _),
-    do: "grid-cols-[minmax(9rem,1fr)_5.5rem_3rem] sm:grid-cols-[minmax(9rem,1fr)_8rem_5rem]"
+    do:
+      "gap-2 grid-cols-[minmax(5rem,1fr)_2.25rem_2.25rem] sm:gap-3 sm:grid-cols-[minmax(9rem,1fr)_4.5rem_4.5rem]"
 
   def grid_cols(_, true),
-    do: "grid-cols-[minmax(9rem,1fr)_5.5rem_9rem] sm:grid-cols-[minmax(9rem,1fr)_8rem_11rem]"
+    do:
+      "gap-2 grid-cols-[minmax(5rem,1fr)_2.25rem_5.25rem] sm:gap-3 sm:grid-cols-[minmax(9rem,1fr)_4.5rem_7rem]"
 
   def grid_cols(_, _),
-    do: "grid-cols-[minmax(9rem,1fr)_5.5rem] sm:grid-cols-[minmax(9rem,1fr)_8rem]"
+    do: "gap-2 grid-cols-[minmax(5rem,1fr)_2.25rem] sm:gap-3 sm:grid-cols-[minmax(9rem,1fr)_4.5rem]"
 
   @doc "Display switches to offer, in display order, from config."
   def extra_toggles do
@@ -172,6 +174,101 @@ defmodule Bonfire.UI.Social.NotificationPreferencesLive do
        Notifications.implemented?(key_and_category, :row), e(category, :centre, true) != false,
        Notifications.description_for(key_and_category)}
     end)
+  end
+
+  @doc """
+  The rows of the table under their headings: `{group_key, group_name, [{row, icon}]}`, in the order `Notifications.row_groups/0` declares the headings, each `row` as `notification_rows/0` gives it. A category naming no declared heading goes under the last one, so a kind added to config still shows. Headings with no rows are left out.
+  """
+  def grouped_rows do
+    # with no headings configured, one heading holds every row, as the table did before it had headings; else every row would fall under a heading that doesn't exist and the table would be empty
+    groups =
+      case Notifications.row_groups() do
+        empty when empty in [nil, []] -> [everything: %{name: l("Everything")}]
+        groups -> groups
+      end
+
+    declared = Enum.map(groups, fn {key, _} -> key end)
+    fallback = List.last(declared)
+
+    rows =
+      Notifications.categories_shown(:row)
+      |> Enum.zip(notification_rows())
+      |> Enum.map(fn {{key, category}, row} ->
+        group = e(category, :group, nil)
+        {if(group in declared, do: group, else: fallback), {row, Notifications.icon_for(key)}}
+      end)
+
+    for {key, group} <- groups,
+        group_rows = for({^key, row} <- rows, do: row),
+        group_rows != [] do
+      {key, localise_dynamic(e(group, :name, nil) || to_string(key), Notifications),
+       group_rows}
+    end
+  end
+
+  @doc "The settings key of a row's switch in a column (`:latest` or `:push`), or nil where that row has no live switch there."
+  def channel_key({key, _label, wired?, centre?, _description}, :latest),
+    do: if(wired? and centre?, do: Notifications.show_in_centre_key(key))
+
+  def channel_key({key, _label, wired?, _centre?, _description}, :push),
+    do: if(wired?, do: push_key(key))
+
+  @doc """
+  Whether a heading's rows are on in a column: `"true"`, `"false"` or `"mixed"`, as its master check shows it, or nil when none of them has a switch there. Read as each row's own switch reads it, on unless switched off.
+  """
+  def group_state(rows, channel, context) do
+    case for({row, _icon} <- rows, keys = channel_key(row, channel), do: keys) do
+      [] ->
+        nil
+
+      keys ->
+        case Enum.count(keys, &(Settings.get(&1, true, context) not in [false, "false"])) do
+          0 -> "false"
+          on when on == length(keys) -> "true"
+          _ -> "mixed"
+        end
+    end
+  end
+
+  @doc """
+  What a heading's master check sends: every row's switch in that column, all on, or all off when all are on already. As phx-values named like each switch's own input (`SettingsToggleThroupleLive` names them so), which `Bonfire.Common.Settings:set` unflattens into one save.
+  """
+  def group_values(rows, channel, state) do
+    value = to_string(state != "true")
+
+    for {row, _icon} <- rows, keys = channel_key(row, channel), into: %{} do
+      {"phx-value-#{Bonfire.Common.Settings.LiveHandler.input_name(keys)}", value}
+    end
+  end
+
+  @doc "How often the digest goes out (`[:notifications, :email_digest]`, `:never` until chosen), so a kind left to it can say whether it is emailed at all. At the scope the page shows, as the select beside it does: the instance default on the instance page, rather than the admin's own."
+  def email_digest(context, scope \\ nil)
+
+  def email_digest(_context, scope) when scope in [:instance, "instance"],
+    do: Settings.get([:notifications, :email_digest], :never, :instance)
+
+  def email_digest(context, _scope),
+    do: Settings.get([:notifications, :email_digest], :never, context)
+
+  @doc "Whether that digest doesn't go out at all, as the Email column's chips read it."
+  defdelegate digest_paused?(digest), to: Bonfire.UI.Social.NotificationEmailChoiceLive, as: :paused?
+
+  @doc "The digest select's input name, as the settings handler unflattens it."
+  def email_digest_input,
+    do:
+      IO.iodata_to_binary(
+        Bonfire.Common.Settings.LiveHandler.input_name([:notifications, :email_digest])
+      )
+
+  @doc "The digest select's options, each saying the whole state. For one account a digest that never goes out is a paused one; as the instance's default it is plainly none."
+  def email_digest_options(scope) do
+    [
+      daily: l("Daily digest"),
+      weekly: l("Weekly digest"),
+      monthly: l("Monthly digest"),
+      never:
+        if(scope in [:instance, "instance"], do: l("No digest"), else: l("Digest paused"))
+    ]
   end
 
   @doc "Audience options shown as a design preview, not implemented policies."
