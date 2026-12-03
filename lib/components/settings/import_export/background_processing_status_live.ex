@@ -408,6 +408,8 @@ defmodule Bonfire.UI.Social.BackgroundProcessingStatusLive do
       completed_at: job.completed_at,
       attempted_at: job.attempted_at,
       error: if(!is_pre_existing, do: extracted_error),
+      # what the job noted as worth a look though it went on (e.g. an incoming activity's signatures, see `ActivityPub.Federator.Worker.note/3`)
+      notes: e(job.meta, "notes", nil),
       attempt: job.attempt,
       max_attempts: job.max_attempts
     }

@@ -307,6 +307,21 @@
                 <pre class="text-xs text-error/80 whitespace-pre-wrap font-mono">{job.error}</pre>
               </div>
             </div>
+
+            {!-- Collapsible notes, whatever the job's state --}
+            <div :if={job.notes not in [nil, []]} class="mt-3">
+              <button
+                type="button"
+                class="link text-sm text-info gap-1"
+                phx-click={JS.toggle(to: "#job-notes-#{job.id}")}
+              >
+                <#Icon iconify="heroicons:information-circle" class="size-3.5" />
+                {l("Show notes")}
+              </button>
+              <div id={"job-notes-#{job.id}"} class="hidden mt-2 p-3 bg-info/10 rounded-box">
+                <pre class="text-xs text-info whitespace-pre-wrap font-mono">{Enum.join(List.wrap(job.notes), "\n")}</pre>
+              </div>
+            </div>
           </div>
         </div>
       </div>
