@@ -91,6 +91,7 @@ defmodule Bonfire.UI.Social.FeedLive do
   prop activity_preloads, :tuple, default: {nil, nil}
 
   prop fresh_ids, :any, default: nil
+  prop fresh_subjects, :any, default: nil
   prop feed_count, :any, default: nil
   prop resumed_from_marker, :any, default: nil
   prop newer_page_info, :any, default: nil
@@ -164,19 +165,6 @@ defmodule Bonfire.UI.Social.FeedLive do
   @doc "How many activities arrived via PubSub since the feed was last rendered from the top"
   def fresh_count(nil), do: 0
   def fresh_count(fresh_ids), do: MapSet.size(fresh_ids)
-
-  @doc "Label for the floating jump-to-top control, naming the new activities when we know of any"
-  def jump_to_top_label(fresh_ids) do
-    case fresh_count(fresh_ids) do
-      0 ->
-        l("Back to the top of the feed")
-
-      count ->
-        lp("Jump to %{count} new activity", "Jump to %{count} new activities", count,
-          count: count
-        )
-    end
-  end
 
   @doc """
   Resolves the deferred-join multiplier from component state or namespaced URL parameters.
@@ -396,6 +384,15 @@ defmodule Bonfire.UI.Social.FeedLive do
             else: current_fresh_ids
           )
 
+    fresh_subjects =
+      if is_own_activity? or is_nil(activity_id),
+        do: e(assigns(socket), :fresh_subjects, nil),
+        else:
+          add_fresh_subject(
+            e(assigns(socket), :fresh_subjects, nil),
+            e(new_activity, :subject, nil) || e(new_activity, :activity, :subject, nil)
+          )
+
     socket =
       if is_own_activity?,
         do: socket,
@@ -408,10 +405,38 @@ defmodule Bonfire.UI.Social.FeedLive do
     {
       :ok,
       socket
-      |> assign(fresh_ids: updated_fresh_ids)
+      |> assign(fresh_ids: updated_fresh_ids, fresh_subjects: fresh_subjects)
       |> LiveHandler.insert_feed(new_activity, at: 0, reset: false)
     }
   end
+
+  @doc """
+  Keeps up to three distinct authors of fresh activities, newest first, as the small maps the new-activities pill renders. An author already in the list keeps their place.
+
+      iex> Bonfire.UI.Social.FeedLive.add_fresh_subject(nil, nil)
+      nil
+      iex> Bonfire.UI.Social.FeedLive.add_fresh_subject([%{id: "a"}], %{id: "a"})
+      [%{id: "a"}]
+  """
+  def add_fresh_subject(fresh_subjects, %{id: subject_id} = subject) when is_binary(subject_id) do
+    if Enum.any?(fresh_subjects || [], &(&1.id == subject_id)) do
+      fresh_subjects
+    else
+      Enum.take(
+        [
+          %{
+            id: subject_id,
+            src: Media.avatar_url(subject),
+            name: e(subject, :profile, :name, nil) || e(subject, :character, :username, nil)
+          }
+          | fresh_subjects || []
+        ],
+        3
+      )
+    end
+  end
+
+  def add_fresh_subject(fresh_subjects, _subject), do: fresh_subjects
 
   # def update(%{__context__: %{new_activity: new_activity}} = assigns, socket) when is_map(new_activity) do
   #   debug("FeedLive: add new activity from component context")
@@ -1256,7 +1281,7 @@ defmodule Bonfire.UI.Social.FeedLive do
   end
 
   def handle_event("show_fresh", _attrs, socket) do
-    {:noreply, assign(socket, fresh_ids: nil)}
+    {:noreply, assign(socket, fresh_ids: nil, fresh_subjects: nil)}
   end
 
   def handle_event("jump_to_top", _attrs, socket) do
@@ -1266,7 +1291,7 @@ defmodule Bonfire.UI.Social.FeedLive do
     if is_nil(newer_cursor(assigns(socket))) do
       {:noreply,
        socket
-       |> assign(fresh_ids: nil)
+       |> assign(fresh_ids: nil, fresh_subjects: nil)
        |> forget_reading_position()}
     else
       reset_to_newest(socket)
@@ -1291,7 +1316,11 @@ defmodule Bonfire.UI.Social.FeedLive do
 
   # Shared "show newest" reset: drop the fresh set and reading position, re-query from the top.
   defp reset_to_newest(socket) do
-    reload(nil, socket |> assign(fresh_ids: nil) |> forget_reading_position(), true)
+    reload(
+      nil,
+      socket |> assign(fresh_ids: nil, fresh_subjects: nil) |> forget_reading_position(),
+      true
+    )
   end
 
   # Jumping to the top is an explicit "take me back to the newest", so the saved position is no

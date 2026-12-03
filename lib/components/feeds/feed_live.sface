@@ -68,22 +68,54 @@
 
       {!-- :if={@feed_name in [nil, :my, :local, :remote, :explore] and current_user_id(@__context__)} --}
 
-      <button
+      {!-- always rendered, so screen readers announce the count when it changes (a live region inserted with its content is often skipped) --}
+      <span class="sr-only" role="status" aria-live="polite" aria-atomic="true">{if fresh_count(@fresh_ids) > 0,
+          do:
+            lp("%{count} new activity", "%{count} new activities", fresh_count(@fresh_ids),
+              count: fresh_count(@fresh_ids)
+            )}</span>
+
+      {!-- zero-height sticky row, like the "Loading newer" pill below, so the pill floats over the feed instead of pushing it down; its top matches `#feed-tabs`, so it clears the safe area on mobile --}
+      <div
         :if={fresh_count(@fresh_ids) > 0}
-        type="button"
-        id="show_fresh"
-        @click="window.scrollTo({top: 0, behavior: 'smooth'})"
-        phx-click={JS.show(to: ".fresh_hidden")
-        |> JS.push("show_fresh", target: @myself)
-        |> JS.add_class("hidden")}
-        class="flex justify-center w-full mx-auto btn btn-ghost text-primary z-50 border-0 border-b border-divider rounded-none py-6 font-normal"
-        phx-show={JS.remove_class("hidden")}
+        class="pointer-events-none sticky top-[calc(env(safe-area-inset-top)+var(--stream-header-height,3.75rem))] lg:top-page-header z-fixed flex h-0 max-w-full items-start justify-center px-4"
       >
-        <#Icon iconify="mdi:arrow-up" class="size-4" />
-        {lp("Show %{count} new activity", "Show %{count} new activities", fresh_count(@fresh_ids),
-          count: fresh_count(@fresh_ids)
-        )}
-      </button>
+        <button
+          type="button"
+          id="show_fresh"
+          @click="window.scrollTo({top: 0, behavior: 'smooth'})"
+          phx-click={JS.show(to: ".fresh_hidden")
+          |> JS.push("show_fresh", target: @myself)
+          |> JS.hide(
+            time: 150,
+            transition: {"ease-out-expo", "", "opacity-0 -translate-y-2 motion-reduce:translate-y-0"}
+          )}
+          class="pointer-events-auto mt-2 flex max-w-full items-center gap-2 rounded-full bg-primary py-1.5 pl-1.5 pr-4 text-sm font-medium text-primary-content tabular-nums shadow-lg transition-[opacity,translate,scale] duration-(--transition-duration-base) ease-out-expo active:scale-[0.97] starting:opacity-0 starting:-translate-y-2 starting:scale-95 motion-reduce:starting:translate-y-0 motion-reduce:starting:scale-100"
+          phx-show={JS.show(display: "flex")}
+        >
+          {#if @fresh_subjects not in [nil, []]}
+            <span class="flex shrink-0 -space-x-2" aria-hidden="true">
+              <span
+                :for={subject <- Enum.reverse(@fresh_subjects)}
+                class="inline-flex rounded-full ring-2 ring-primary"
+              >
+                <Bonfire.UI.Common.AvatarLive
+                  parent_id={"fresh_subject_#{@id}"}
+                  user_id={subject.id}
+                  src={subject.src}
+                  title={subject.name}
+                  class="size-7 rounded-full object-cover"
+                />
+              </span>
+            </span>
+          {#else}
+            <#Icon iconify="ph:arrow-up" class="size-4 ml-1.5" />
+          {/if}
+          <span class="min-w-0 truncate">{lp("%{count} new activity", "%{count} new activities", fresh_count(@fresh_ids),
+              count: fresh_count(@fresh_ids)
+            )}</span>
+        </button>
+      </div>
 
       {#if is_map(@streams) and is_struct(@streams.feed)}
         <div
@@ -382,16 +414,11 @@
           :hook="FeedJumpToTop"
           phx-target={@myself}
           phx-click={JS.show(to: ".fresh_hidden") |> JS.push("jump_to_top", target: @myself)}
-          title={jump_to_top_label(@fresh_ids)}
+          title={l("Back to the top of the feed")}
           class="btn btn-circle bg-base-100 border-hair border-divider shadow-lg translate-y-2 opacity-0 pointer-events-none transition duration-200 ease-out motion-reduce:transition-none feed-jump-visible:translate-y-0 feed-jump-visible:opacity-100 feed-jump-visible:pointer-events-auto"
         >
           <#Icon iconify="ph:arrow-up" class="size-5 text-base-content" />
-          <span
-            :if={fresh_count(@fresh_ids) > 0}
-            class="absolute -top-0.5 -right-0.5 size-3 rounded-full bg-primary ring-2 ring-base-100"
-            aria-hidden="true"
-          />
-          <span class="sr-only">{jump_to_top_label(@fresh_ids)}</span>
+          <span class="sr-only">{l("Back to the top of the feed")}</span>
         </button>
       </div>
     </div>

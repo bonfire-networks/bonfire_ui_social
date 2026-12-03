@@ -136,11 +136,8 @@ defmodule Bonfire.UI.Social.Feeds.PubSub.Test do
 
     conn =
       conn
-      |> assert_has_or_open_browser("[data-id=jump_to_top]",
-        text: "Jump to 1 new activity",
-        timeout: 3000
-      )
-      |> click_button("[data-id=jump_to_top]", "Jump to")
+      |> assert_has_or_open_browser("#show_fresh", text: "1 new activity", timeout: 3000)
+      |> click_button("[data-id=jump_to_top]", "Back to the top")
 
     # the reader asked for the newest activities, so resuming from the old position is over
     refute Markers.get_reading_position(me, "local")
