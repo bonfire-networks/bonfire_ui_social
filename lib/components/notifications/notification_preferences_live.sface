@@ -24,7 +24,8 @@
     </div>
 
     {!-- where things can reach you, each with its state, before what reaches you: the columns of the table below, explained once. Push and Email only where something would read them (delivery is a separate extension), asked once here rather than per row --}
-    {#case {push_available?(@__context__), email_available?(@__context__), email_digest(@__context__, @scope)}}
+    {#case {push_available?(@__context__), email_available?(@__context__),
+       email_digest(@__context__, @scope)}}
       {#match {push?, email?, digest}}
         {!-- each card the same shape, a name and one control the same height, so the three line up: Latest's state, Push's setup, Email's digest. On a phone the control sits beside the name rather than under it --}
         <div
@@ -42,7 +43,10 @@
           </div>
 
           {!-- opens the push panel right under these cards, where the click was: it used to open a disclosure below the table, which on a long page looked like nothing happened --}
-          <div :if={push?} class="flex items-center gap-3 rounded-box bg-fill px-3.5 py-3 sm:flex-col sm:items-start sm:gap-2.5">
+          <div
+            :if={push?}
+            class="flex items-center gap-3 rounded-box bg-fill px-3.5 py-3 sm:flex-col sm:items-start sm:gap-2.5"
+          >
             <span class="flex min-w-0 flex-1 items-center gap-2.5">
               <#Icon iconify="ph:device-mobile" class="size-4.5 shrink-0 text-muted" />
               <span class="type-name">{l("Push")}</span>
@@ -66,7 +70,10 @@
 
           {!-- how often the digest comes, for the kinds left to it (Digest in the Email column): one choice for all of them, said where email is introduced. `Bonfire.Notify.Digest` reads it for its subject and schedule, and its own event saves it then moves the waiting digest to match. Never until chosen, here or as the instance's default (this same select at instance scope) --}
           {!-- a plain select rather than `SettingsSelectLive`, whose row layout pushed it to the card's edge on desktop and stretched it across the card on a phone. Saved the same way: the settings input name and a scope, through `Bonfire.Notify:set_email_digest`. Each option says the whole state ("Weekly digest", "Digest paused"), so it needs no label beside it. Solid, since the open list takes the select's background --}
-          <div :if={email?} class="flex items-center gap-3 rounded-box bg-fill px-3.5 py-3 sm:flex-col sm:items-start sm:gap-2.5">
+          <div
+            :if={email?}
+            class="flex items-center gap-3 rounded-box bg-fill px-3.5 py-3 sm:flex-col sm:items-start sm:gap-2.5"
+          >
             <span class="flex min-w-0 flex-1 items-center gap-2.5">
               <#Icon iconify="ph:envelope-simple" class="size-4.5 shrink-0 text-muted" />
               <span class="type-name">{l("Email")}</span>
@@ -102,7 +109,11 @@
         </div>
 
         {!-- every device push goes to, and turning push on in this browser: the one component that owns the subscription, shown when the Push card's button opens it. Hidden, not left out, so it is still rendered and mounted on every visit, as it was when it sat at the top of the panel --}
-        <div :if={push?} id="notification-push" class="notification-push-section hidden rounded-box border border-divider px-4 py-3">
+        <div
+          :if={push?}
+          id="notification-push"
+          class="notification-push-section hidden rounded-box border border-divider px-4 py-3"
+        >
           <StatefulComponent
             module={maybe_component(Bonfire.Notify.Settings.PushNotificationsLive, @__context__)}
             id="notification-push-devices"
@@ -113,7 +124,10 @@
         {!-- one table, its rows under the headings their categories declare (`group:`), each heading with a check per column that sets the whole group in one save --}
         <fieldset class="notification-preference-matrix min-w-0 rounded-box border border-divider">
           <legend class="sr-only">{l("Notify me about")}</legend>
-          <div class={"grid items-center border-b border-divider px-4 py-2.5 type-caption text-muted", grid_cols(push?, email?)}>
+          <div class={
+            "grid items-center border-b border-divider px-4 py-2.5 type-caption text-muted",
+            grid_cols(push?, email?)
+          }>
             <span>{l("Notify me about")}</span>
             {!-- named after the tab it affects: switching a category off drops it from Latest, while its own chip still shows it --}
             {!-- the trailing spacer matches the one the checks below sit beside (the compact toggle's empty label), so each heading centres over its column --}
@@ -158,7 +172,14 @@
                             "ring-1 ring-inset ring-base-content/25": state == "false"
                           }>
                             {!-- the rows' check as one for the whole group (same size, tint and mark), a dash when only some are on, empty when none. The mark is drawn here rather than with `#Icon`: an icon follows the person's icon weight (duotone, light), which made this mark fainter than the rows' checkbox marks, which never change --}
-                            <svg :if={state == "true"} viewBox="0 0 16 16" class="size-3" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                            <svg :if={state == "true"} viewBox="0 0 16 16" class="size-3" aria-hidden="true"><path
+                                d="M3.5 8.5l3 3 6-7"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="2.25"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                              /></svg>
                             <span :if={state == "mixed"} class="h-0.5 w-2.5 rounded-full bg-current" aria-hidden="true" />
                           </span>
                         </button>
@@ -189,11 +210,7 @@
                     {/if}
                   </span>
                   {!-- a kind that never reaches the notifications feed (messages) has nothing to show in Latest: a dash says so, where an empty cell would look broken --}
-                  <span
-                    :if={!centre?}
-                    class="text-center text-subtle"
-                    title={l("Messages have their own inbox")}
-                  >—</span>
+                  <span :if={!centre?} class="text-center text-subtle" title={l("Messages have their own inbox")}>—</span>
                   {!-- a row whose switch nothing honours yet stays inert rather than saving a setting no query reads --}
                   {!-- each switch's form carries its own id: two forms in a row with the same attributes are indistinguishable to a selector, including the ones test helpers build for themselves --}
                   {!-- an id also opts a phx-change form into LiveView's recovery, which replays it on every reconnect (saving again, with a flash, while the panel is hidden). These save as they change, so the server already has their state: nothing to recover --}
@@ -271,7 +288,6 @@
             </div>
           {/for}
         </fieldset>
-
     {/case}
 
     <section aria-labelledby="notification-reach-title" class="space-y-2">
@@ -284,7 +300,10 @@
               <span class="block type-name">{l("Hide people you don’t know")}</span>
               <span class="block type-caption text-muted">{l("Their notifications and messages go to a separate tab, never pushed or emailed")}</span>
             </span>
-            <#Icon iconify="ph:caret-right-bold" class="size-3.5 text-subtle transition-transform duration-200 group-open:rotate-90" />
+            <#Icon
+              iconify="ph:caret-right-bold"
+              class="size-3.5 text-subtle transition-transform duration-200 group-open:rotate-90"
+            />
           </summary>
           <div class="border-t border-divider px-4 py-3">
             <Bonfire.UI.Social.HiddenAudiencesLive />
@@ -301,19 +320,19 @@
             <span class="block type-caption text-muted">{l("Posts and discussions you asked to hear about")}</span>
           </span>
           <div class="shrink-0"><Bonfire.UI.Common.OpenModalLive
-            id="notification-unsubscribe"
-            title_text={l("Unsubscribe")}
-            no_actions
-            open_btn_wrapper_class="btn btn-sm btn-ghost"
-            modal_assigns={[
-              modal_component: Bonfire.Notify.Web.UnsubscribeLive,
-              modal_component_stateful?: true
-            ]}
-          >
-            <:open_btn>
-              {l("Manage")}
-            </:open_btn>
-          </Bonfire.UI.Common.OpenModalLive></div>
+              id="notification-unsubscribe"
+              title_text={l("Unsubscribe")}
+              no_actions
+              open_btn_wrapper_class="btn btn-sm btn-ghost"
+              modal_assigns={[
+                modal_component: Bonfire.Notify.Web.UnsubscribeLive,
+                modal_component_stateful?: true
+              ]}
+            >
+              <:open_btn>
+                {l("Manage")}
+              </:open_btn>
+            </Bonfire.UI.Common.OpenModalLive></div>
         </div>
       </div>
     </section>
@@ -322,7 +341,11 @@
       <legend class="type-heading">{l("How the list looks")}</legend>
       <div class="rounded-box border border-divider px-4">
         {#for {key, toggle} <- extra_toggles()}
-          <form data-scope={key} phx-change="Bonfire.Common.Settings:set" class="border-divider py-3 [&+&]:border-t">
+          <form
+            data-scope={key}
+            phx-change="Bonfire.Common.Settings:set"
+            class="border-divider py-3 [&+&]:border-t"
+          >
             <input type="hidden" name="_quiet" value="true">
             <Bonfire.UI.Common.SettingsToggleLive
               id={"notification-display-#{key}"}

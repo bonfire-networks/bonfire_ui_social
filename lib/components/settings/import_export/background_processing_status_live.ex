@@ -204,8 +204,6 @@ defmodule Bonfire.UI.Social.BackgroundProcessingStatusLive do
   defp fetch_users_by_identifiers([]), do: %{}
 
   defp fetch_import_stats(current_user, selected_tab, jobs \\ nil, scope \\ nil) do
-    scope = scope || @scope
-
     # Guard: if not instance_wide and current_user is nil, return empty stats
     if scope != :instance_wide and is_nil(current_user) do
       %{}

@@ -62,4 +62,16 @@ defmodule Bonfire.UI.Social.ImportStatusLabelsTest do
     assert html =~ "Following user"
     assert html =~ "Blocking or instance"
   end
+
+  test "the instance import status page, given its scope, lists another person's job", %{me: me} do
+    queue_import_job(me, "test_labelled_import", "someone@example.local")
+    admin_account = fake_account!()
+    admin = fake_admin!(admin_account)
+
+    conn(user: admin, account: admin_account)
+    |> visit("/settings/instance/import_status")
+    |> wait_async()
+    |> assert_has("[title='someone@example.local']")
+    |> assert_has("*", text: "Labelled by its extension")
+  end
 end

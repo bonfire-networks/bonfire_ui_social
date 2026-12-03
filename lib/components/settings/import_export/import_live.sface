@@ -183,7 +183,7 @@
             <#Icon iconify="carbon:chevron-down" class="size-5 text-base-content" />
           </button>
           <button type="button" class="btn btn-square btn-sm btn-ghost" x-show="!open">
-            <#Icon iconify="carbon:chevron-up-fill" class="size-5 text-base-content" />
+            <#Icon iconify="carbon:chevron-up" class="size-5 text-base-content" />
           </button>
         </div>
 

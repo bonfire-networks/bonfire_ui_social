@@ -74,7 +74,8 @@ defmodule Bonfire.UI.Social.NotificationPreferencesLive do
       "gap-2 grid-cols-[minmax(5rem,1fr)_2.25rem_5.25rem] sm:gap-3 sm:grid-cols-[minmax(9rem,1fr)_4.5rem_7rem]"
 
   def grid_cols(_, _),
-    do: "gap-2 grid-cols-[minmax(5rem,1fr)_2.25rem] sm:gap-3 sm:grid-cols-[minmax(9rem,1fr)_4.5rem]"
+    do:
+      "gap-2 grid-cols-[minmax(5rem,1fr)_2.25rem] sm:gap-3 sm:grid-cols-[minmax(9rem,1fr)_4.5rem]"
 
   @doc "Display switches to offer, in display order, from config."
   def extra_toggles do
@@ -201,8 +202,7 @@ defmodule Bonfire.UI.Social.NotificationPreferencesLive do
     for {key, group} <- groups,
         group_rows = for({^key, row} <- rows, do: row),
         group_rows != [] do
-      {key, localise_dynamic(e(group, :name, nil) || to_string(key), Notifications),
-       group_rows}
+      {key, localise_dynamic(e(group, :name, nil) || to_string(key), Notifications), group_rows}
     end
   end
 
@@ -251,7 +251,9 @@ defmodule Bonfire.UI.Social.NotificationPreferencesLive do
     do: Settings.get([:notifications, :email_digest], :never, context)
 
   @doc "Whether that digest doesn't go out at all, as the Email column's chips read it."
-  defdelegate digest_paused?(digest), to: Bonfire.UI.Social.NotificationEmailChoiceLive, as: :paused?
+  defdelegate digest_paused?(digest),
+    to: Bonfire.UI.Social.NotificationEmailChoiceLive,
+    as: :paused?
 
   @doc "The digest select's input name, as the settings handler unflattens it."
   def email_digest_input,
@@ -266,8 +268,7 @@ defmodule Bonfire.UI.Social.NotificationPreferencesLive do
       daily: l("Daily digest"),
       weekly: l("Weekly digest"),
       monthly: l("Monthly digest"),
-      never:
-        if(scope in [:instance, "instance"], do: l("No digest"), else: l("Digest paused"))
+      never: if(scope in [:instance, "instance"], do: l("No digest"), else: l("Digest paused"))
     ]
   end
 

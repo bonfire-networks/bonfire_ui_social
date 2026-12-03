@@ -36,7 +36,7 @@ defmodule Bonfire.UI.Social.FeedController do
     # the preset is looked up here only for the permission check and its `assigns`: `FeedLoader` looks it up again by name and merges its filters itself. Merging them in here handed it a `%FeedFilters{}`, which it takes as already prepared, so the URL's `by:` never became a subject filter and every feed showed everything
     with {:ok, preset} <- Feeds.feed_preset_if_permitted(feed_name, opts),
          %{edges: activities, page_info: page_info} <-
-           FeedLoader.feed(feed_name, param_filters(opts), opts) do
+           load_feed(feed_name, opts) do
       # the atom/rss views call `URIs.canonical_url/1` on the object and author, which needs
       # :peered (locality) and :shared_user (org vs person actor URL) — batch-preload here
       # (one query per assoc per page) rather than lazily per entry
@@ -71,12 +71,32 @@ defmodule Bonfire.UI.Social.FeedController do
     # |> debug("result")
   end
 
+  # an `after` cursor from the URL can be made under another sort, or be garbage from a crawler, and Paginator raises `ArgumentError` on both: that is the client's bad input, so a 400 rather than a 500. Only with a cursor, so any other `ArgumentError` still surfaces
+  defp load_feed(feed_name, opts) do
+    if cursor = opts[:after] do
+      try do
+        FeedLoader.feed(feed_name, param_filters(opts), opts)
+      rescue
+        e in ArgumentError ->
+          warn(
+            cursor,
+            "could not paginate the feed with this `after` cursor: #{Exception.message(e)}"
+          )
+
+          raise Bonfire.Fail, :bad_request
+      end
+    else
+      FeedLoader.feed(feed_name, param_filters(opts), opts)
+    end
+  end
+
   defp build_feed_opts(params) do
     [
       limit: 20,
       preload_context: :all
     ]
     |> maybe_add_pagination(params)
+    |> maybe_add_sort(params)
     |> maybe_add_user_context(params)
     |> maybe_add_tag_context(params)
   end
@@ -87,6 +107,9 @@ defmodule Bonfire.UI.Social.FeedController do
     # never applied: `:object_type` is not a `FeedFilters` field (`:object_types` is), so it was dropped. Setting `object_types` instead would start limiting these feeds to posts, which is a change to decide on rather than a fix
     # |> Map.put(:object_type, Bonfire.Data.Social.Post)
     |> maybe_add_by_filter(opts)
+    # the sort the UI's feed links carry along with `after` (see `feed_path/3`), since the cursor only fits the sort it was made under. `FeedFilters` casts and checks the values
+    |> Enums.maybe_put(:sort_by, opts[:sort_by])
+    |> Enums.maybe_put(:sort_order, opts[:sort_order])
   end
 
   # any character, not only users, since a group page offers this feed too, and a username that resolved to nothing left the feed unscoped. Not boundary-checked, matching the `Users.by_username/1` it replaces: the feed itself is served to anyone, and it is `FeedLoader` that keeps each post to those allowed to read it
@@ -120,6 +143,12 @@ defmodule Bonfire.UI.Social.FeedController do
   end
 
   defp maybe_add_pagination(opts, _), do: opts
+
+  defp maybe_add_sort(opts, params) do
+    opts
+    |> Enums.maybe_put(:sort_by, params["sort_by"])
+    |> Enums.maybe_put(:sort_order, params["sort_order"])
+  end
 
   defp render_feed(conn, format, assigns) do
     format = normalize_format(format)

@@ -8,12 +8,16 @@
   trigger_class={
     "flex w-full min-h-8 items-center justify-between gap-1 rounded-selector px-2 sm:px-2.5 type-caption font-medium transition-[background-color,transform] duration-150 active:scale-[0.97]",
     "bg-primary/10 text-primary hover:bg-primary/15": @choice == :instant,
-    "bg-fill text-subtle hover:bg-fill-strong": @choice == :off or (@choice == :digest and @paused?),
+    "bg-fill text-subtle hover:bg-fill-strong":
+      @choice == :off or (@choice == :digest and @paused?),
     "bg-fill text-base-content hover:bg-fill-strong": @choice == :digest and !@paused?
   }
   trigger_opts={[
     "data-choice": @choice,
-    title: if(@choice == :digest and @paused?, do: l("The digest is paused until you choose how often it goes out"))
+    title:
+      if(@choice == :digest and @paused?,
+        do: l("The digest is paused until you choose how often it goes out")
+      )
   ]}
 >
   <:trigger>

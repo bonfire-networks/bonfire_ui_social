@@ -157,7 +157,10 @@ defmodule Bonfire.UI.Social.NotificationPreferencesTest do
                ["instant", "digest", "off"]
 
       assert [_] =
-               Floki.find(doc, "#notification-pref-react-email [data-id=digest][aria-checked=true]")
+               Floki.find(
+                 doc,
+                 "#notification-pref-react-email [data-id=digest][aria-checked=true]"
+               )
     end
 
     test "choosing Instant saves it for that kind alone" do
