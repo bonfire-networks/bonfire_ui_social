@@ -208,6 +208,11 @@ defmodule Bonfire.UI.Social.EmbedCommentsLive do
     end
   end
 
+  def load_params(params, _url, socket) do
+    error(params, "Need an ID or media URI")
+    {:noreply, assign_error(socket, l("No comments available here."))}
+  end
+
   defp remote_reply_url(uri, socket) do
     if assigns(socket)[:auth_mode] == "remote" and
          maybe_apply(Bonfire.Federate.ActivityPub, :federating?, [], fallback_return: false) ==
@@ -220,11 +225,6 @@ defmodule Bonfire.UI.Social.EmbedCommentsLive do
           go: e(assigns(socket), :__context__, :go, nil) || uri
         )
     end
-  end
-
-  def load_params(params, _url, socket) do
-    error(params, "Need an ID or media URI")
-    {:noreply, assign_error(socket, l("No comments available here."))}
   end
 
   # accepted-but-ignored, so old embed snippets keep working — see the moduledoc

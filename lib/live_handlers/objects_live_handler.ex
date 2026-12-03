@@ -159,18 +159,6 @@ defmodule Bonfire.Social.Objects.LiveHandler do
     end
   end
 
-  def maybe_redirect_to(socket, to, opts) when is_binary(to) and to != "" do
-    redirect_to(
-      socket,
-      to,
-      opts
-    )
-  end
-
-  def maybe_redirect_to(socket, _path, _) do
-    socket
-  end
-
   def handle_event("delete", %{"id" => id} = _params, socket) do
     with {:ok, _} <-
            Objects.delete(id,
@@ -189,6 +177,18 @@ defmodule Bonfire.Social.Objects.LiveHandler do
         #  )
       }
     end
+  end
+
+  def maybe_redirect_to(socket, to, opts) when is_binary(to) and to != "" do
+    redirect_to(
+      socket,
+      to,
+      opts
+    )
+  end
+
+  def maybe_redirect_to(socket, _path, _) do
+    socket
   end
 
   defp init_object_assigns(object, socket) do

@@ -297,6 +297,146 @@ defmodule Bonfire.Social.Feeds.LiveHandler do
     {:noreply, socket}
   end
 
+  def handle_event("preset_create", %{"name" => name} = params, socket) do
+    debug(params)
+
+    with %{} = filters <- e(assigns(socket), :feed_filters, nil) || error("no filters"),
+         :ok <- validate_feed_name_unique(name, socket),
+         preset_settings <-
+           Enums.map_put_in(
+             [:bonfire_social, Bonfire.Social.Feeds, :feed_presets, maybe_to_atom(name)],
+             %{
+               name: name,
+               description: params["description"],
+               icon: "ph:rss-simple-fill",
+               exclude_from_nav: params["show_in_nav"] != "on",
+               filters:
+                 filters
+                 |> Enums.nested_structs_to_maps()
+                 |> Map.take(
+                   Enum.map(Bonfire.Social.FeedFilters.supported_filters(), &to_string/1) ++
+                     Bonfire.Social.FeedFilters.supported_filters()
+                 )
+             }
+           ),
+         settings_attrs <-
+           if(params["set_as_default"] == "on",
+             do: Map.put(preset_settings, Bonfire.UI.Social.FeedLive, %{default_feed: name}),
+             else: preset_settings
+           ),
+         {:ok, settings} <-
+           Bonfire.Common.Settings.set(settings_attrs, current_user: current_user(socket)) do
+      Bonfire.UI.Common.OpenModalLive.close()
+
+      {
+        :noreply,
+        socket
+        |> maybe_assign_context(settings)
+        |> assign_flash(:info, l("Feed created successfully"))
+      }
+    else
+      {:error, :duplicate_name} ->
+        {
+          :noreply,
+          socket
+          |> assign_flash(
+            :error,
+            l("A feed with this name already exists. Please choose a different name.")
+          )
+        }
+
+      error ->
+        error(error)
+
+        {
+          :noreply,
+          socket |> assign_flash(:error, l("Could not create feed preset"))
+        }
+    end
+  end
+
+  def handle_event("preset_delete", %{"id" => id} = params, socket) do
+    debug(params)
+
+    with {:ok, settings} <-
+           Bonfire.Common.Settings.delete(
+             [:bonfire_social, Bonfire.Social.Feeds, :feed_presets, maybe_to_atom(id)],
+             current_user: current_user(socket)
+           ) do
+      {
+        :noreply,
+        socket |> maybe_assign_context(settings)
+      }
+    end
+  end
+
+  def handle_event("preset_set_default", %{"id" => id}, socket) do
+    user = current_user_required!(socket)
+
+    preset =
+      Bonfire.UI.Social.FeedNavigation.list_presets(current_user: user)
+      |> Enum.find(fn {slug, _preset} -> to_string(slug) == id end)
+
+    case preset do
+      {slug, _preset} ->
+        with {:ok, settings} <-
+               Bonfire.Common.Settings.put(
+                 [Bonfire.UI.Social.FeedLive, :default_feed],
+                 slug,
+                 current_user: user
+               ) do
+          {:noreply, maybe_assign_context(socket, settings)}
+        end
+
+      nil ->
+        {:noreply, socket}
+    end
+  end
+
+  def handle_event("preset_nav_reorder", %{"target_order" => order}, socket)
+      when is_list(order) do
+    user = current_user_required!(socket)
+
+    available_ids =
+      Bonfire.UI.Social.FeedNavigation.list_presets(current_user: user)
+      |> Enum.map(fn {id, _preset} -> to_string(id) end)
+
+    if Enum.sort(order) == Enum.sort(available_ids) do
+      with {:ok, settings} <-
+             Bonfire.Common.Settings.put(
+               [Bonfire.UI.Social.FeedLive, :nav_order],
+               order,
+               current_user: user
+             ) do
+        {:noreply, maybe_assign_context(socket, settings)}
+      end
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_event("preset_nav_toggle", %{"id" => id, "exclude" => exclude} = _params, socket) do
+    debug(exclude, "preset_nav_toggle params")
+
+    with {:ok, settings} <-
+           Bonfire.Common.Settings.put(
+             [
+               :bonfire_social,
+               Bonfire.Social.Feeds,
+               :feed_presets,
+               maybe_to_atom(id),
+               :exclude_from_nav
+             ],
+             exclude,
+             current_user: current_user(socket)
+           ) do
+      {
+        :noreply,
+        socket |> maybe_assign_context(settings)
+      }
+    end
+  end
+
   @doc """
   Used from a LiveView's `mount` / `handle_params` so visiting a page
   (e.g. `/messages`, `/notifications`) clears its badge — same effect
@@ -347,12 +487,6 @@ defmodule Bonfire.Social.Feeds.LiveHandler do
     debug(feed_id, "count_reset")
     forward_to_badge_counter(socket, feed_id, count_loaded: true, count: 0, feed_id: feed_id)
     {:noreply, socket}
-  end
-
-  defp forward_to_badge_counter(socket, feed_id, assigns) do
-    if socket_connected?(socket),
-      do:
-        maybe_send_update(Bonfire.UI.Common.BadgeCounterLive, "unseen_count_#{feed_id}", assigns)
   end
 
   # `PersistentLive` hosts no `FeedLive`, so there is no feed to update: leave it unhandled (the flag `LiveHandlers` sets when no handler matches) before any query, so the router falls through to the view's own `handle_info` clause
@@ -417,6 +551,12 @@ defmodule Bonfire.Social.Feeds.LiveHandler do
      socket
      |> assign_generic(assigns)
      |> insert_feed(entries, to_options(socket))}
+  end
+
+  defp forward_to_badge_counter(socket, feed_id, assigns) do
+    if socket_connected?(socket),
+      do:
+        maybe_send_update(Bonfire.UI.Common.BadgeCounterLive, "unseen_count_#{feed_id}", assigns)
   end
 
   def remove_activity(activity) do
@@ -897,6 +1037,34 @@ defmodule Bonfire.Social.Feeds.LiveHandler do
     )
   end
 
+  def feed_assigns_maybe_async(feed_name, socket, show_loader, reset_stream) do
+    feed_name =
+      feed_name
+      # |> debug()
+      |> FeedLoader.feed_name_or_default(current_user_id(socket))
+
+    # |> debug()
+
+    assigns =
+      Keyword.merge(feed_default_assigns(feed_name, socket),
+        loading: show_loader,
+        feed_load_ref: new_feed_load_ref()
+      )
+      |> debug("start by setting feed_default_assigns")
+
+    # a caller's runtime feed ids are also the feed this component shows (eg. a group's outbox, which tells an activity it is already in its group) and the feeds whose live updates it gets, as when they come in the filters
+    runtime_feed_ids = extract_feed_ids(e(assigns(socket), :runtime_filters, nil))
+    assigns = merge_caller_feed_ids(assigns, runtime_feed_ids, socket)
+    register_feed_ids_alias(runtime_feed_ids, assigns[:feed_component_id])
+
+    feed_assigns_maybe_async_load(
+      {feed_name, assigns[:feed_ids] || assigns[:feed_id]},
+      assigns,
+      socket,
+      reset_stream
+    )
+  end
+
   defp extract_feed_ids(filters) do
     e(filters, :feed_ids, nil)
     |> List.wrap()
@@ -935,34 +1103,6 @@ defmodule Bonfire.Social.Feeds.LiveHandler do
     |> Keyword.put(:feed_ids, caller_feed_ids)
     |> Keyword.put(:feed_id, List.first(caller_feed_ids))
     |> Keyword.put(:runtime_filters, runtime_filters)
-  end
-
-  def feed_assigns_maybe_async(feed_name, socket, show_loader, reset_stream) do
-    feed_name =
-      feed_name
-      # |> debug()
-      |> FeedLoader.feed_name_or_default(current_user_id(socket))
-
-    # |> debug()
-
-    assigns =
-      Keyword.merge(feed_default_assigns(feed_name, socket),
-        loading: show_loader,
-        feed_load_ref: new_feed_load_ref()
-      )
-      |> debug("start by setting feed_default_assigns")
-
-    # a caller's runtime feed ids are also the feed this component shows (eg. a group's outbox, which tells an activity it is already in its group) and the feeds whose live updates it gets, as when they come in the filters
-    runtime_feed_ids = extract_feed_ids(e(assigns(socket), :runtime_filters, nil))
-    assigns = merge_caller_feed_ids(assigns, runtime_feed_ids, socket)
-    register_feed_ids_alias(runtime_feed_ids, assigns[:feed_component_id])
-
-    feed_assigns_maybe_async_load(
-      {feed_name, assigns[:feed_ids] || assigns[:feed_id]},
-      assigns,
-      socket,
-      reset_stream
-    )
   end
 
   # Each feed load gets a monotonically-increasing ref, assigned to the component along with
@@ -3297,146 +3437,6 @@ defmodule Bonfire.Social.Feeds.LiveHandler do
   #     e(assigns(socket), :page_info, nil)
   #   )
   # end
-
-  def handle_event("preset_create", %{"name" => name} = params, socket) do
-    debug(params)
-
-    with %{} = filters <- e(assigns(socket), :feed_filters, nil) || error("no filters"),
-         :ok <- validate_feed_name_unique(name, socket),
-         preset_settings <-
-           Enums.map_put_in(
-             [:bonfire_social, Bonfire.Social.Feeds, :feed_presets, maybe_to_atom(name)],
-             %{
-               name: name,
-               description: params["description"],
-               icon: "ph:rss-simple-fill",
-               exclude_from_nav: params["show_in_nav"] != "on",
-               filters:
-                 filters
-                 |> Enums.nested_structs_to_maps()
-                 |> Map.take(
-                   Enum.map(Bonfire.Social.FeedFilters.supported_filters(), &to_string/1) ++
-                     Bonfire.Social.FeedFilters.supported_filters()
-                 )
-             }
-           ),
-         settings_attrs <-
-           if(params["set_as_default"] == "on",
-             do: Map.put(preset_settings, Bonfire.UI.Social.FeedLive, %{default_feed: name}),
-             else: preset_settings
-           ),
-         {:ok, settings} <-
-           Bonfire.Common.Settings.set(settings_attrs, current_user: current_user(socket)) do
-      Bonfire.UI.Common.OpenModalLive.close()
-
-      {
-        :noreply,
-        socket
-        |> maybe_assign_context(settings)
-        |> assign_flash(:info, l("Feed created successfully"))
-      }
-    else
-      {:error, :duplicate_name} ->
-        {
-          :noreply,
-          socket
-          |> assign_flash(
-            :error,
-            l("A feed with this name already exists. Please choose a different name.")
-          )
-        }
-
-      error ->
-        error(error)
-
-        {
-          :noreply,
-          socket |> assign_flash(:error, l("Could not create feed preset"))
-        }
-    end
-  end
-
-  def handle_event("preset_delete", %{"id" => id} = params, socket) do
-    debug(params)
-
-    with {:ok, settings} <-
-           Bonfire.Common.Settings.delete(
-             [:bonfire_social, Bonfire.Social.Feeds, :feed_presets, maybe_to_atom(id)],
-             current_user: current_user(socket)
-           ) do
-      {
-        :noreply,
-        socket |> maybe_assign_context(settings)
-      }
-    end
-  end
-
-  def handle_event("preset_set_default", %{"id" => id}, socket) do
-    user = current_user_required!(socket)
-
-    preset =
-      Bonfire.UI.Social.FeedNavigation.list_presets(current_user: user)
-      |> Enum.find(fn {slug, _preset} -> to_string(slug) == id end)
-
-    case preset do
-      {slug, _preset} ->
-        with {:ok, settings} <-
-               Bonfire.Common.Settings.put(
-                 [Bonfire.UI.Social.FeedLive, :default_feed],
-                 slug,
-                 current_user: user
-               ) do
-          {:noreply, maybe_assign_context(socket, settings)}
-        end
-
-      nil ->
-        {:noreply, socket}
-    end
-  end
-
-  def handle_event("preset_nav_reorder", %{"target_order" => order}, socket)
-      when is_list(order) do
-    user = current_user_required!(socket)
-
-    available_ids =
-      Bonfire.UI.Social.FeedNavigation.list_presets(current_user: user)
-      |> Enum.map(fn {id, _preset} -> to_string(id) end)
-
-    if Enum.sort(order) == Enum.sort(available_ids) do
-      with {:ok, settings} <-
-             Bonfire.Common.Settings.put(
-               [Bonfire.UI.Social.FeedLive, :nav_order],
-               order,
-               current_user: user
-             ) do
-        {:noreply, maybe_assign_context(socket, settings)}
-      end
-    else
-      {:noreply, socket}
-    end
-  end
-
-  def handle_event("preset_nav_toggle", %{"id" => id, "exclude" => exclude} = _params, socket) do
-    debug(exclude, "preset_nav_toggle params")
-
-    with {:ok, settings} <-
-           Bonfire.Common.Settings.put(
-             [
-               :bonfire_social,
-               Bonfire.Social.Feeds,
-               :feed_presets,
-               maybe_to_atom(id),
-               :exclude_from_nav
-             ],
-             exclude,
-             current_user: current_user(socket)
-           ) do
-      {
-        :noreply,
-        socket |> maybe_assign_context(settings)
-      }
-    end
-  end
 
   defp validate_feed_name_unique(name, socket) do
     current_user = current_user(socket)

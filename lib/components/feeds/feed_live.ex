@@ -313,6 +313,77 @@ defmodule Bonfire.UI.Social.FeedLive do
     do_insert_stream(assigns, socket)
   end
 
+  # adding new feed item
+  defp do_update(%{new_activity: new_activity} = _assigns, socket) when is_map(new_activity) do
+    if LiveHandler.live_activity_matches_filters?(
+         new_activity,
+         e(assigns(socket), :feed_filters, nil),
+         assigns(socket)
+       ) do
+      do_insert_new_activity(new_activity, socket)
+    else
+      debug("live activity doesn't match the current feed filters, skipping insert")
+      {:ok, socket}
+    end
+  end
+
+  defp do_update(_assigns, %{assigns: %{loading: loading?, feed: feed}} = socket)
+       when loading? == false and feed != :loading do
+    debug("skip replacing feed unless it was loading")
+    ok_socket(socket)
+  end
+
+  defp do_update(_assigns, %{assigns: %{feed: existing_feed}} = socket)
+       when is_list(existing_feed) and length(existing_feed) > 0 do
+    # FIXME: doesn't work because of temporary assigns?
+    debug("skip replacing already loaded feed")
+    ok_socket(socket)
+  end
+
+  defp do_update(%{feed: feed, page_info: page_info} = assigns, socket) when is_list(feed) do
+    debug("an initial feed was provided via assigns, auto-converting to stream")
+
+    socket =
+      socket
+      |> assign(Map.drop(assigns, [:feed]))
+      |> assign(page_info: page_info)
+      |> stream(:feed, feed, reset: true)
+
+    maybe_subscribe(socket)
+    |> ok_socket()
+  end
+
+  # While a load we started is still in flight (load ref set + loading), a content-less
+  # update for the SAME feed is just the parent re-rendering (e.g. after filter data changes): its props carry the parent's STALE feed_filters, so
+  # assigning them would overwrite the in-flight filters, and falling through to the
+  # fetch clauses below would restart the load with those stale filters — whose (newer)
+  # result would then clobber the correctly-filtered one ("preset filters don't work").
+  defp do_update(%{feed: feed} = assigns, socket) when feed in [nil, :loading] do
+    incoming_feed_name = e(assigns, :feed_name, nil)
+
+    same_feed? =
+      is_nil(incoming_feed_name) or incoming_feed_name == assigns(socket)[:feed_name]
+
+    if same_feed? and assigns(socket)[:feed_load_ref] != nil and
+         assigns(socket)[:loading] == true do
+      debug("skipping content-less update for the same feed while a load is in flight")
+      ok_socket(socket)
+    else
+      do_update_awaiting_feed(assigns, socket)
+    end
+  end
+
+  defp do_update(%{loading: true} = assigns, socket) do
+    debug("a feed is being loaded async")
+
+    ok_socket(assign(socket, assigns))
+  end
+
+  defp do_update(_assigns, socket) do
+    warn("No feed loaded")
+    ok_socket(socket)
+  end
+
   defp do_insert_stream(%{insert_stream: %{feed: entries}} = assigns, socket) do
     debug("feed stream is being poured into")
 
@@ -340,20 +411,6 @@ defmodule Bonfire.UI.Social.FeedLive do
       end
 
     ok_socket(socket)
-  end
-
-  # adding new feed item
-  defp do_update(%{new_activity: new_activity} = _assigns, socket) when is_map(new_activity) do
-    if LiveHandler.live_activity_matches_filters?(
-         new_activity,
-         e(assigns(socket), :feed_filters, nil),
-         assigns(socket)
-       ) do
-      do_insert_new_activity(new_activity, socket)
-    else
-      debug("live activity doesn't match the current feed filters, skipping insert")
-      {:ok, socket}
-    end
   end
 
   defp do_insert_new_activity(new_activity, socket) do
@@ -443,32 +500,6 @@ defmodule Bonfire.UI.Social.FeedLive do
   #   update(Map.merge(assigns, %{new_activity: new_activity}), socket)
   # end
 
-  defp do_update(_assigns, %{assigns: %{loading: loading?, feed: feed}} = socket)
-       when loading? == false and feed != :loading do
-    debug("skip replacing feed unless it was loading")
-    ok_socket(socket)
-  end
-
-  defp do_update(_assigns, %{assigns: %{feed: existing_feed}} = socket)
-       when is_list(existing_feed) and length(existing_feed) > 0 do
-    # FIXME: doesn't work because of temporary assigns?
-    debug("skip replacing already loaded feed")
-    ok_socket(socket)
-  end
-
-  defp do_update(%{feed: feed, page_info: page_info} = assigns, socket) when is_list(feed) do
-    debug("an initial feed was provided via assigns, auto-converting to stream")
-
-    socket =
-      socket
-      |> assign(Map.drop(assigns, [:feed]))
-      |> assign(page_info: page_info)
-      |> stream(:feed, feed, reset: true)
-
-    maybe_subscribe(socket)
-    |> ok_socket()
-  end
-
   # def update(%{feed_id: "profile_timeline_"} = assigns, socket) do
   #   debug("a user feed was NOT provided, fetching one now")
 
@@ -486,26 +517,6 @@ defmodule Bonfire.UI.Social.FeedLive do
 
   #   ok_socket(maybe_subscribe(socket))
   # end
-
-  # While a load we started is still in flight (load ref set + loading), a content-less
-  # update for the SAME feed is just the parent re-rendering (e.g. after filter data changes): its props carry the parent's STALE feed_filters, so
-  # assigning them would overwrite the in-flight filters, and falling through to the
-  # fetch clauses below would restart the load with those stale filters — whose (newer)
-  # result would then clobber the correctly-filtered one ("preset filters don't work").
-  defp do_update(%{feed: feed} = assigns, socket) when feed in [nil, :loading] do
-    incoming_feed_name = e(assigns, :feed_name, nil)
-
-    same_feed? =
-      is_nil(incoming_feed_name) or incoming_feed_name == assigns(socket)[:feed_name]
-
-    if same_feed? and assigns(socket)[:feed_load_ref] != nil and
-         assigns(socket)[:loading] == true do
-      debug("skipping content-less update for the same feed while a load is in flight")
-      ok_socket(socket)
-    else
-      do_update_awaiting_feed(assigns, socket)
-    end
-  end
 
   defp do_update_awaiting_feed(
          %{feed: nil, feed_count: feed_count} = _assigns,
@@ -590,17 +601,6 @@ defmodule Bonfire.UI.Social.FeedLive do
     debug("a feed is being loaded async")
 
     ok_socket(assign(socket, assigns))
-  end
-
-  defp do_update(%{loading: true} = assigns, socket) do
-    debug("a feed is being loaded async")
-
-    ok_socket(assign(socket, assigns))
-  end
-
-  defp do_update(_assigns, socket) do
-    warn("No feed loaded")
-    ok_socket(socket)
   end
 
   defp ok_socket(socket) do
@@ -1054,6 +1054,31 @@ defmodule Bonfire.UI.Social.FeedLive do
     )
   end
 
+  def handle_event("show_fresh", _attrs, socket) do
+    {:noreply, assign(socket, fresh_ids: nil, fresh_subjects: nil)}
+  end
+
+  def handle_event("jump_to_top", _attrs, socket) do
+    # only an unloaded gap above a resumed reading position needs the feed re-queried from the
+    # top — activities that arrived live are already sitting at the top of the stream (the
+    # client revealed them on click), so revealing them is the whole job
+    if is_nil(newer_cursor(assigns(socket))) do
+      {:noreply,
+       socket
+       |> assign(fresh_ids: nil, fresh_subjects: nil)
+       |> forget_reading_position()}
+    else
+      reset_to_newest(socket)
+    end
+  end
+
+  def handle_event("load_newer", _attrs, socket) do
+    case newer_cursor(assigns(socket)) do
+      nil -> {:noreply, socket}
+      cursor -> LiveHandler.paginate_newer_feed(feed_name(assigns(socket)), cursor, socket)
+    end
+  end
+
   def set_filters(
         attrs,
         socket,
@@ -1278,31 +1303,6 @@ defmodule Bonfire.UI.Social.FeedLive do
       socket,
       true
     )
-  end
-
-  def handle_event("show_fresh", _attrs, socket) do
-    {:noreply, assign(socket, fresh_ids: nil, fresh_subjects: nil)}
-  end
-
-  def handle_event("jump_to_top", _attrs, socket) do
-    # only an unloaded gap above a resumed reading position needs the feed re-queried from the
-    # top — activities that arrived live are already sitting at the top of the stream (the
-    # client revealed them on click), so revealing them is the whole job
-    if is_nil(newer_cursor(assigns(socket))) do
-      {:noreply,
-       socket
-       |> assign(fresh_ids: nil, fresh_subjects: nil)
-       |> forget_reading_position()}
-    else
-      reset_to_newest(socket)
-    end
-  end
-
-  def handle_event("load_newer", _attrs, socket) do
-    case newer_cursor(assigns(socket)) do
-      nil -> {:noreply, socket}
-      cursor -> LiveHandler.paginate_newer_feed(feed_name(assigns(socket)), cursor, socket)
-    end
   end
 
   # The cursor of the not-yet-loaded page above a resumed reading position, or nil once

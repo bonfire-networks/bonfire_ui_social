@@ -172,6 +172,13 @@ defmodule Bonfire.UI.Social.FeedsLive do
     )
   end
 
+  def handle_params(params, _url, socket) do
+    set_feed_assigns(
+      params,
+      socket
+    )
+  end
+
   # display switches save as they are flipped (`SettingsToggleLive`), and this re-queries the feed once for however many changed, rather than reloading on every toggle
   def handle_event("apply_notification_display", _params, socket) do
     {:noreply,
@@ -244,13 +251,6 @@ defmodule Bonfire.UI.Social.FeedsLive do
   #   set_feed_assigns(:explore, params, socket)
   #   # end
   # end
-
-  def handle_params(params, _url, socket) do
-    set_feed_assigns(
-      params,
-      socket
-    )
-  end
 
   # def tabs(_page, context) do
   #   # disabled hiding of remote tab because it is also useful to find remote activities that were looked up manually

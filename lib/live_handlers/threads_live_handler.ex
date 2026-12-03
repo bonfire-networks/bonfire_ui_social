@@ -229,7 +229,9 @@ defmodule Bonfire.Social.Threads.LiveHandler do
 
   def handle_event("inline_flag", params, socket) do
     with {:noreply, socket} <-
-           Bonfire.Social.Flags.LiveHandler.handle_event("flag", params, socket) do
+           maybe_apply(Bonfire.Social.Flags.LiveHandler, :handle_event, ["flag", params, socket],
+             fallback_return: {:error, :not_found}
+           ) do
       send_self(clear_inline_action_assigns())
       {:noreply, socket}
     end
@@ -241,18 +243,6 @@ defmodule Bonfire.Social.Threads.LiveHandler do
       send_self(clear_inline_action_assigns())
       {:noreply, socket}
     end
-  end
-
-  defp clear_inline_action_assigns do
-    [
-      inline_action_kind: nil,
-      inline_action_target_slot_id: nil,
-      inline_action_object_id: nil,
-      inline_action_object_type: nil,
-      inline_action_object_label: nil,
-      inline_action_is_remote: false,
-      inline_action_permalink: nil
-    ]
   end
 
   def handle_event(
@@ -279,6 +269,18 @@ defmodule Bonfire.Social.Threads.LiveHandler do
          ),
        already_loaded_participants: true
      )}
+  end
+
+  defp clear_inline_action_assigns do
+    [
+      inline_action_kind: nil,
+      inline_action_target_slot_id: nil,
+      inline_action_object_id: nil,
+      inline_action_object_type: nil,
+      inline_action_object_label: nil,
+      inline_action_is_remote: false,
+      inline_action_permalink: nil
+    ]
   end
 
   def handle_info(:load_thread, socket) do
@@ -1116,32 +1118,6 @@ defmodule Bonfire.Social.Threads.LiveHandler do
     |> maybe_stream_insert(:threaded_replies, replies, opts)
   end
 
-  # the posts shown as "not yet available" (`Threads.mark_placeholder_stubs/1`), so that when one arrives the thread is reloaded rather than inserted into (see `Bonfire.UI.Social.ThreadLive`)
-  defp track_placeholder_ids(socket, replies, opts) do
-    reset? = opts[:reset]
-
-    case placeholder_ids(replies) do
-      [] when not reset? ->
-        socket
-
-      ids ->
-        known = if reset?, do: [], else: e(assigns(socket), :placeholder_ids, nil) || []
-        assign_generic(socket, placeholder_ids: Enum.uniq(known ++ ids))
-    end
-  end
-
-  defp placeholder_ids(tree) when is_list(tree) do
-    Enum.flat_map(tree, fn
-      {comment, children} ->
-        if(e(comment, :fetch_url, nil), do: [id(comment)], else: []) ++ placeholder_ids(children)
-
-      _ ->
-        []
-    end)
-  end
-
-  defp placeholder_ids(_), do: []
-
   def insert_comments(socket, {:threaded_replies, replies, at}, opts) do
     insert_comments(socket, {:threaded_replies, replies}, opts ++ [at: at])
   end
@@ -1171,6 +1147,32 @@ defmodule Bonfire.Social.Threads.LiveHandler do
       |> insert_comments(socket, {..., replies}, opts)
     end
   end
+
+  # the posts shown as "not yet available" (`Threads.mark_placeholder_stubs/1`), so that when one arrives the thread is reloaded rather than inserted into (see `Bonfire.UI.Social.ThreadLive`)
+  defp track_placeholder_ids(socket, replies, opts) do
+    reset? = opts[:reset]
+
+    case placeholder_ids(replies) do
+      [] when not reset? ->
+        socket
+
+      ids ->
+        known = if reset?, do: [], else: e(assigns(socket), :placeholder_ids, nil) || []
+        assign_generic(socket, placeholder_ids: Enum.uniq(known ++ ids))
+    end
+  end
+
+  defp placeholder_ids(tree) when is_list(tree) do
+    Enum.flat_map(tree, fn
+      {comment, children} ->
+        if(e(comment, :fetch_url, nil), do: [id(comment)], else: []) ++ placeholder_ids(children)
+
+      _ ->
+        []
+    end)
+  end
+
+  defp placeholder_ids(_), do: []
 
   defp maybe_reset_reply_generation(socket, opts) do
     if opts[:reset],

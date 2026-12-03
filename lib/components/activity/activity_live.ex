@@ -3086,28 +3086,6 @@ defmodule Bonfire.UI.Social.ActivityLive do
      end}
   end
 
-  # the card may split its media itself (`split_media/2`, given whether the object's own page is shown: the cover, and the media to list), else the primary image is the cover and the rest is listed
-  defp split_media_for_cover(object_type, files, viewing_main_object) do
-    with module when is_atom(module) and not is_nil(module) <-
-           Bonfire.Common.Config.get([:ui, :object_preview, object_type]),
-         true <- Code.ensure_loaded?(module) and function_exported?(module, :split_media, 2) do
-      module.split_media(files, viewing_main_object)
-    else
-      _ -> Bonfire.Files.split_primary_image(files)
-    end
-  end
-
-  @doc "Whether the card registered for `object_type` (`[:ui, :object_preview]`) shows the object's primary image as its cover, which it says with `primary_image_as_cover?/0`."
-  def primary_image_as_cover?(object_type) do
-    case Bonfire.Common.Config.get([:ui, :object_preview, object_type]) do
-      module when is_atom(module) and not is_nil(module) ->
-        maybe_apply(module, :primary_image_as_cover?, [], fallback_return: false) == true
-
-      _ ->
-        false
-    end
-  end
-
   # when the object IS itself a media (link/article/image/audio/video/Media),
   # it is already rendered by its own object component — don't also emit a
   # (never-resolving) attachment skeleton from the cached media counts
@@ -3156,6 +3134,28 @@ defmodule Bonfire.UI.Social.ActivityLive do
       _ ->
         debug(other, "no files")
         {nil, []}
+    end
+  end
+
+  # the card may split its media itself (`split_media/2`, given whether the object's own page is shown: the cover, and the media to list), else the primary image is the cover and the rest is listed
+  defp split_media_for_cover(object_type, files, viewing_main_object) do
+    with module when is_atom(module) and not is_nil(module) <-
+           Bonfire.Common.Config.get([:ui, :object_preview, object_type]),
+         true <- Code.ensure_loaded?(module) and function_exported?(module, :split_media, 2) do
+      module.split_media(files, viewing_main_object)
+    else
+      _ -> Bonfire.Files.split_primary_image(files)
+    end
+  end
+
+  @doc "Whether the card registered for `object_type` (`[:ui, :object_preview]`) shows the object's primary image as its cover, which it says with `primary_image_as_cover?/0`."
+  def primary_image_as_cover?(object_type) do
+    case Bonfire.Common.Config.get([:ui, :object_preview, object_type]) do
+      module when is_atom(module) and not is_nil(module) ->
+        maybe_apply(module, :primary_image_as_cover?, [], fallback_return: false) == true
+
+      _ ->
+        false
     end
   end
 
