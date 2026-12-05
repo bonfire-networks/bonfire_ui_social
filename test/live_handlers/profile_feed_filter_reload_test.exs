@@ -1,13 +1,9 @@
 defmodule Bonfire.UI.Social.ProfileFeedFilterReloadTest do
   @moduledoc """
-  Simulates the exact filter evolution of a profile feed when the user clicks
-  "Show older activities" (the `set_filter` time_limit=0 path) AFTER an async
-  initial load has replaced the component's `feed_filters` with the
+  Simulates the exact filter evolution of a profile feed when the user clicks "Show older activities" (the `set_filter` time_limit=0 path) AFTER an async initial load has replaced the component's `feed_filters` with the
   validated/parameterized filters returned by `feed_assigns`.
 
-  On prod this reload comes back EMPTY and (combined with reset_stream: true)
-  wipes the already-visible activity — this test checks the requery still
-  returns the user's activities.
+  On prod this reload comes back EMPTY and (combined with reset_stream: true) wipes the already-visible activity — this test checks the requery still  returns the user's activities.
   """
   use Bonfire.UI.Social.ConnCase, async: false
   use Bonfire.Common.Utils

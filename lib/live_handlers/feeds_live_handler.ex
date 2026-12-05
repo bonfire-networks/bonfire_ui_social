@@ -460,7 +460,7 @@ defmodule Bonfire.Social.Feeds.LiveHandler do
     end
   end
 
-  defp do_mark_feed_seen_on_visit(socket, feed_uid, current_user) do
+  defp do_mark_feed_seen_on_visit(socket, feed_uid, _current_user) do
     FeedActivities.mark_all_seen(feed_uid, socket)
 
     PubSub.broadcast(
