@@ -266,7 +266,8 @@ defmodule Bonfire.UI.Social.FeedLive do
   def update(%{apply_filters: filters}, socket) when is_map(filters) do
     case set_filters(filters, socket, true) do
       {:noreply, socket} -> {:ok, socket}
-      {:ok, socket} -> {:ok, socket}
+      # TODO: `set_filters/3` only returns what `reload/3` returns (`{:noreply, socket}`) or the result of `error/1` when validation fails, never `{:ok, socket}`
+      # {:ok, socket} -> {:ok, socket}
       _ -> {:ok, socket}
     end
   end

@@ -17,11 +17,13 @@ defmodule Bonfire.UI.Social.FeedsLive do
     # FIXME: these should be set somewhere in config
     default_nav: [
       Bonfire.Web.Views.DashboardLive,
-      Bonfire.UI.Social.FeedsNavLinkLive,
+      # TODO: declares no nav item any more (its `declare_nav_link` is commented out), so it only logged a warning here
+      # Bonfire.UI.Social.FeedsNavLinkLive,
       Bonfire.UI.Social.FeedsLive,
       # moved to right sidebar as WidgetFeedsLive
       Bonfire.UI.Social.FeedsNavLive,
-      Bonfire.Search.Web.SearchLive,
+      # TODO: declares no nav item any more (only `declare_extension`), so it only logged a warning here
+      # Bonfire.Search.Web.SearchLive,
       Bonfire.UI.Messages.MessagesLive,
       # Bonfire.UI.Social.NotificationsFeedLive,
       # Bonfire.UI.Me.ProfileLive,

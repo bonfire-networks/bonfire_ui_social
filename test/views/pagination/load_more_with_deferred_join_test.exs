@@ -1,12 +1,12 @@
 defmodule Bonfire.UI.Social.Feeds.DeferredJoinPaginationTest do
   use Bonfire.UI.Social.ConnCase, async: false
   @moduletag :ui
-  import Bonfire.Common.Simulation
+  # import Bonfire.Common.Simulation
   use Bonfire.Common.Config
-  alias Bonfire.Social.Fake
+  # alias Bonfire.Social.Fake
   alias Bonfire.Posts
   use Mneme
-  import Untangle
+  # import Untangle
 
   describe "Feed Pagination with Deferred Join" do
     setup do

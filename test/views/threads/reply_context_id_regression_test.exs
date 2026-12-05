@@ -57,6 +57,33 @@ defmodule Bonfire.UI.Social.ReplyContextIdRegressionTest do
     }
   end
 
+  describe "prepare_reply_assigns published_in lookup" do
+    test "an activity outside any group or topic (no tree) loads quietly, without a preload warning",
+         %{account: account, me: me, other: other} do
+      {:ok, post} =
+        Posts.publish(
+          current_user: other,
+          post_attrs: %{post_content: %{html_body: "root outside any group"}},
+          boundary: "public"
+        )
+
+      log =
+        ExUnit.CaptureLog.capture_log([level: :warning], fn ->
+          assigns =
+            Bonfire.Social.Threads.LiveHandler.prepare_reply_assigns(
+              post,
+              post.activity,
+              nil,
+              handler_socket(account, me)
+            )
+
+          assert is_list(assigns), "expected reply assigns, got: #{inspect(assigns)}"
+        end)
+
+      refute log =~ "expected a struct or list of objects"
+    end
+  end
+
   describe "prepare_reply_assigns context_id (regression)" do
     test "falls back to fetching the thread root when `replied` is not preloaded",
          %{account: account, me: me, other: other} do

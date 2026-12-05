@@ -20,7 +20,7 @@
         {#if format in DatesTimes.available_format_keys()}
           <span title={@date_ago}>{DatesTimes.format(date_time, format: format)}</span>
         {#else}
-          <span title={@date_ago}>{error(format, "invalid format in settings") && DatesTimes.format(date_time)}</span>
+          <span title={@date_ago}>{format_with_default(date_time, format)}</span>
         {/if}
     {/case}
 {/case}

@@ -578,7 +578,7 @@ defmodule Bonfire.Social.Feeds.LiveHandler do
     # to avoid expanding the composer before it moves — which would glitch.
   end
 
-  defp send_feed_updates(pid \\ nil, feed_ids, assigns, component \\ Bonfire.UI.Social.FeedLive)
+  # defp send_feed_updates(pid, feed_ids, assigns, component)
 
   # defp send_feed_updates(pid, feed_ids, {[], assigns}, component) when is_list(assigns) do
   #   debug("nothing to send") # NOTE: doing this means empty feed stays in loading state

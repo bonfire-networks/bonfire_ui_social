@@ -47,7 +47,7 @@
   <div data-scope="include_my_activities" class="flex h-8 justify-between items-center">
     <span class="text-sm font-medium text-muted">{l("Content origin")}</span>
 
-    <div class="" data-position="bottom" phx-hook="Tooltip" class="relative" id="filter_origin_feed">
+    <div data-position="bottom" phx-hook="Tooltip" class="relative" id="filter_origin_feed">
       <label
         tabindex="0"
         class={

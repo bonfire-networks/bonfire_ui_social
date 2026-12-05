@@ -615,6 +615,8 @@ defmodule Bonfire.Social.Threads.LiveHandler do
     end
   end
 
+  def reply(reply_to, activity, object_boundary \\ nil, socket)
+
   def reply(
         reply_to,
         activity,
@@ -646,7 +648,7 @@ defmodule Bonfire.Social.Threads.LiveHandler do
     end
   end
 
-  def reply(reply_to, activity, object_boundary \\ nil, socket) do
+  def reply(reply_to, activity, object_boundary, socket) do
     debug(reply_to, "reply!")
 
     with assigns when is_list(assigns) <-

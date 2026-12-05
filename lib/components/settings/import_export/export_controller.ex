@@ -207,7 +207,7 @@ defmodule Bonfire.UI.Social.ExportController do
     ])
   end
 
-  defp json_content(conn_or_user, type, opts \\ [])
+  # defp json_content(conn_or_user, type, opts)
 
   defp json_content(conn_or_user, type, opts) when type in ["thread", "outbox"] do
     {:ok, conn_or_user} = maybe_chunk(conn_or_user, collection_header(type))
@@ -786,7 +786,7 @@ defmodule Bonfire.UI.Social.ExportController do
     [e(record, :circle, nil), e(record, :member, nil)]
   end
 
-  defp prepare_record_json(_type \\ nil, record) do
+  defp prepare_record_json(_type, record) do
     case object_json(record, true) do
       {:ok, json} ->
         """
@@ -824,7 +824,7 @@ defmodule Bonfire.UI.Social.ExportController do
     # |> debug("jssson")
   end
 
-  defp do_object_json(activity, skip_json_context_header \\ false) do
+  defp do_object_json(activity, skip_json_context_header) do
     ActivityPub.Web.ActivityPubController.json_object_with_cache(nil, activity,
       exporting: true,
       skip_json_context_header: skip_json_context_header

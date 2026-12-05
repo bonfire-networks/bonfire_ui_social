@@ -262,10 +262,11 @@ defmodule Bonfire.UI.Social.Activity.MediaLive do
   @doc """
   Extract the embed URL from oEmbed HTML iframe src attribute.
   Returns nil if no iframe or src attribute is found.
+
+  The `src` of the iframe in an oEmbed's `html`, if it's an https URL: what we put in our own iframe, never the provider's HTML (which may hold scripts, or a `javascript:` URL).
   """
   def extract_oembed_url(nil), do: nil
 
-  @doc "The `src` of the iframe in an oEmbed's `html`, if it's an https URL: what we put in our own iframe, never the provider's HTML (which may hold scripts, or a `javascript:` URL)."
   def extract_oembed_url(html) when is_binary(html) do
     with [_, url] <- Regex.run(~r/<iframe\b[^>]*\bsrc=["']([^"']+)["']/i, html),
          %URI{scheme: "https"} <- URI.parse(url) do
@@ -379,7 +380,9 @@ defmodule Bonfire.UI.Social.Activity.MediaLive do
     |> unwrap()
   end
 
-  def fediverse_creator_names(%{} = media, article_url \\ nil) do
+  def fediverse_creator_names(media, article_url \\ nil)
+
+  def fediverse_creator_names(%{} = media, article_url) do
     media
     |> fediverse_creators()
     # TODO: fetch these once when link metadata is fetched rather than checking every time

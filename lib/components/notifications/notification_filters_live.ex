@@ -15,7 +15,7 @@ defmodule Bonfire.UI.Social.NotificationFiltersLive do
   prop selected_tab, :any, default: nil
 
   @base_path "/notifications"
-  @doc "The chip whose view is the unfiltered feed, and so has no URL segment of its own."
+  # The chip whose view is the unfiltered feed, and so has no URL segment of its own.
   @default_chip :latest
 
   @doc """

@@ -101,7 +101,7 @@ defmodule Bonfire.UI.Social.BackgroundProcessingStatusLive do
 
   defp allowed_scope(scope, _socket), do: scope
 
-  defp load_jobs(socket, current_user \\ nil) do
+  defp load_jobs(socket, current_user) do
     current_user = current_user || current_user(socket)
     filters = socket.assigns.filters
     page = socket.assigns.current_page || 1
@@ -213,7 +213,7 @@ defmodule Bonfire.UI.Social.BackgroundProcessingStatusLive do
 
   defp fetch_users_by_identifiers([]), do: %{}
 
-  defp fetch_import_stats(current_user, selected_tab, jobs \\ nil, scope \\ nil) do
+  defp fetch_import_stats(current_user, selected_tab, jobs, scope) do
     # Guard: if not instance_wide and current_user is nil, return empty stats
     if scope != :instance_wide and is_nil(current_user) do
       %{}
@@ -386,7 +386,7 @@ defmodule Bonfire.UI.Social.BackgroundProcessingStatusLive do
     #     []
   end
 
-  defp format_job(job, users_by_identifier \\ %{}) do
+  defp format_job(job, users_by_identifier) do
     op_code = get_in(job.args, ["op"])
     op_type = op_code |> format_operation_type()
     identifier = identifier(job.args)
