@@ -127,11 +127,23 @@ defmodule Bonfire.UI.Social.ImportLive do
     {:noreply, assign(socket, import_type: params["type"])}
   end
 
+  @instance_wide_types ~w(blocks ghosts silences)
+
   def handle_event("import", %{"type" => type} = params, socket) do
     current_user = current_user_required!(socket)
-    #  TODO check permission
     scope = e(assigns(socket), :scope, nil) || id(current_user)
 
+    # instance-wide imports are only the block lists (`options_list(:instance_wide, ...)`), and need `:block` on the instance, whoever could open the page
+    if scope == :instance_wide and
+         (type not in @instance_wide_types or
+            Bonfire.Boundaries.can?(socket, :block, :instance) != true) do
+      {:noreply, assign_error(socket, l("You may not import blocks for the whole instance."))}
+    else
+      do_import(type, params, scope, socket)
+    end
+  end
+
+  defp do_import(type, params, scope, socket) do
     case uploaded_entries(socket, :file) |> debug() do
       {[_ | _] = entries, []} ->
         # no `:ok` when nothing was queued (eg. an outbox holding only boosts, which weren't asked for), which still has something to report

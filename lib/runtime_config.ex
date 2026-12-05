@@ -10,6 +10,13 @@ defmodule Bonfire.UI.Social.RuntimeConfig do
   def config do
     import Config
 
+    # Who may open each of this extension's instance settings tabs (`Bonfire.UI.Me.InstanceSettings`): `edit:` may change it, `read:` may only look. Keyword lists, so another extension or a flavour can override one field without restating the tab.
+    config :bonfire_ui_me, Bonfire.UI.Me.InstanceSettings,
+      tabs: [
+        blocks_import: [access: [edit: :block, read: :mediate]],
+        blocks_export: [access: [edit: :block, read: :mediate]]
+      ]
+
     # config :bonfire_ui_social,
     #   modularity: :disabled
 

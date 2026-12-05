@@ -2553,7 +2553,18 @@ defmodule Bonfire.UI.Social.ActivityLive do
     current_user_context = Keyword.get(opts, :current_user_context)
 
     reply_context_mode =
-      Settings.get(
+      Settings.declare_and_get(
+        [
+          category: :discussions,
+          name: l("Reply context in feeds"),
+          description: l("Choose what to show above replies in your feed"),
+          scopes: [:user, :instance],
+          type: {:enum, [:reply_to, :minimal]},
+          labels: %{
+            reply_to: l("Show post being replied to"),
+            minimal: l("Show only 'Replied in thread' label")
+          }
+        ],
         [Bonfire.UI.Social.ActivityLive, :reply_context_mode],
         :reply_to,
         current_user_context

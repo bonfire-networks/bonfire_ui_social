@@ -16,6 +16,7 @@ defmodule Bonfire.UI.Social.BackgroundProcessingStatusLive do
     {:ok,
      socket
      |> assign(assigns)
+     |> then(&assign(&1, :scope, allowed_scope(&1.assigns[:scope], &1)))
      |> assign(:filters, normalize_filters(assigns.filters, assigns.selected_tab))
      |> assign_new(:current_page, fn -> 1 end)
      #  |> assign(:back, true)
@@ -90,6 +91,15 @@ defmodule Bonfire.UI.Social.BackgroundProcessingStatusLive do
       debug(error, "Error cancelling jobs")
       {:noreply, assign_error(socket, l("Failed to cancel jobs"))}
   end
+
+  # everyone's jobs only for those who may configure the instance; anyone else, e.g. a role that may only look at the instance settings tab, sees their own
+  defp allowed_scope(:instance_wide, socket) do
+    if Bonfire.Boundaries.can?(socket, :configure, :instance) == true,
+      do: :instance_wide,
+      else: nil
+  end
+
+  defp allowed_scope(scope, _socket), do: scope
 
   defp load_jobs(socket, current_user \\ nil) do
     current_user = current_user || current_user(socket)

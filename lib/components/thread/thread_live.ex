@@ -2,6 +2,11 @@ defmodule Bonfire.UI.Social.ThreadLive do
   use Bonfire.UI.Common.Web, :stateful_component
   import Untangle
 
+  Settings.declare_settings_category(:discussions,
+    name: l("Discussions"),
+    description: l("How discussions are laid out and sorted, and what shows above replies in feeds")
+  )
+
   # `set` only re-reads the thread the visitor can already see, applying the view options from a fixed list (unknown keys are ignored), so it is what pull-to-refresh sends
   @guest_allowed_events ~w(set)
   # alias Bonfire.Fake
@@ -326,7 +331,18 @@ defmodule Bonfire.UI.Social.ThreadLive do
     case e(assigns(socket), :thread_mode, nil) do
       nil ->
         resolved =
-          Settings.get(
+          Settings.declare_and_get(
+            [
+              category: :discussions,
+              name: l("Discussions default layout"),
+              description:
+                l(
+                  "Select the default way to view discussions (can always change in the feed controls options)"
+                ),
+              scopes: [:user, :instance],
+              type: {:enum, [:nested, :flat]},
+              labels: %{nested: l("Nested threads"), flat: l("Flat")}
+            ],
             [Bonfire.UI.Social.ThreadLive, :thread_mode],
             nil,
             assigns(socket)[:__context__]
@@ -347,7 +363,26 @@ defmodule Bonfire.UI.Social.ThreadLive do
      socket
      |> update(:sort_by, fn
        nil ->
-         Settings.get(
+         # every option is offered, also without bonfire_ui_reactions (decision 2C, `team-docs/plans/settings-phase-2-generated-pages.md`)
+         Settings.declare_and_get(
+           [
+             category: :discussions,
+             name: l("Discussions default sort"),
+             description:
+               l(
+                 "Select the default sorting options for viewing discussions (can always change in the feed controls options)"
+               ),
+             scopes: [:user, :instance],
+             type: {:enum, [:latest_reply, :reply_count, :boost_count, :like_count, :popularity_score]},
+             labels: %{
+               nil => l("Chronological"),
+               latest_reply: l("By latest reply"),
+               reply_count: l("Amount of replies"),
+               boost_count: l("Amount of boosts"),
+               like_count: l("Amount of likes"),
+               popularity_score: l("Popularity (combined score)")
+             }
+           ],
            [Bonfire.UI.Social.ThreadLive, :sort_by],
            nil,
            assigns(socket)[:__context__]

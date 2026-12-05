@@ -139,7 +139,23 @@ defmodule Bonfire.UI.Social.ThreadBranchLive do
 
   defp assign_show_thread_lines(socket, assigns) do
     max_depth =
-      Bonfire.Common.Settings.get(
+      Settings.declare_and_get(
+        [
+          category: :discussions,
+          name: l("Max nesting depth"),
+          description:
+            l(
+              "Maximum number of nested reply levels to display before keeping them at the same indentation level"
+            ),
+          scopes: [:user, :instance],
+          type: {:enum, [3, 4, 5, 8]},
+          labels: %{
+            3 => l("3 levels (default)"),
+            4 => l("4 levels"),
+            5 => l("5 levels"),
+            8 => l("8 levels")
+          }
+        ],
         [:ui, :thread, :max_visual_depth],
         @default_max_visual_depth,
         current_user: current_user(assigns)

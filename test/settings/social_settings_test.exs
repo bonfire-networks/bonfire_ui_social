@@ -227,15 +227,12 @@ defmodule Bonfire.UI.Social.SettingsTest do
 
       conn = conn(user: alice, account: account)
 
-      # Change thread layout to flat
-      conn = visit(conn, "/settings/user/preferences/behaviours")
+      # Change thread layout to flat, on the page generated from the declared Discussions settings
+      conn = visit(conn, "/settings/user/discussions")
 
       conn =
-        within(conn, "form[data-scope=set_thread_layout]", fn c ->
-          # Select "Flat" from dropdown
-          PhoenixTest.select(c, "Set thread layout", option: "Flat")
-          # Submit the form
-          # |> click_button("Save")
+        within(conn, "[data-role=generated_settings]", fn c ->
+          PhoenixTest.select(c, "Discussions default layout", option: "Flat")
         end)
 
       # Check thread layout is flat
@@ -265,21 +262,76 @@ defmodule Bonfire.UI.Social.SettingsTest do
 
       conn = conn(user: alice, account: account)
 
-      # Change thread sorting to reply_count
-      conn = visit(conn, "/settings/user/preferences/behaviours")
+      # Change thread sorting to reply_count, on the page generated from the declared Discussions settings
+      conn = visit(conn, "/settings/user/discussions")
 
       conn =
-        within(conn, "form[data-scope=set_thread_sorting]", fn c ->
-          # Select "Number of replies" from dropdown
-          c = PhoenixTest.select(c, "Sort by", option: "Amount of replies")
-          # Submit the form
-          # c = click_button(c, "Save")
-          c
+        within(conn, "[data-role=generated_settings]", fn c ->
+          PhoenixTest.select(c, "Discussions default sort", option: "Amount of replies")
         end)
 
       # Check thread is sorted by replies
       conn = visit(conn, "/discussion/#{post.id}")
       assert_has(conn, "[data-sorted=reply_count]")
+    end
+
+    test "the Discussions page lists the four declared discussion settings" do
+      account = fake_account!()
+      alice = fake_user!(account)
+
+      conn(user: alice, account: account)
+      |> visit("/settings/user/discussions")
+      |> assert_has("[data-role=generated_settings]",
+        text: "How discussions are laid out and sorted"
+      )
+      |> assert_has("[data-role=generated_settings]", text: "Discussions default layout")
+      |> assert_has("[data-role=generated_settings]", text: "Max nesting depth")
+      |> assert_has("[data-role=generated_settings]", text: "Discussions default sort")
+      |> assert_has("[data-role=generated_settings]", text: "Reply context in feeds")
+    end
+
+    test "Behaviours links to the Discussions page instead of showing its settings" do
+      account = fake_account!()
+      alice = fake_user!(account)
+
+      conn(user: alice, account: account)
+      |> visit("/settings/user/preferences/behaviours")
+      |> assert_has("a[href='/settings/user/discussions']", text: "Discussion settings")
+      |> refute_has("form[data-scope=set_thread_layout]")
+      |> refute_has("form[data-scope=set_max_visual_depth]")
+      |> refute_has("form[data-scope=set_thread_sorting]")
+      |> refute_has("form[data-scope=reply_context_mode]")
+    end
+
+    test "an instance admin gets the Discussions defaults at instance scope" do
+      account = fake_account!()
+      admin = fake_admin!(account)
+
+      conn(user: admin, account: account)
+      |> visit("/settings/instance/discussions")
+      |> assert_has("[data-role=generated_settings] form", text: "Discussions default layout")
+      |> assert_has("[data-role=generated_settings] form", text: "Reply context in feeds")
+    end
+
+    test "a member who isn't an admin is refused the instance defaults page" do
+      account = fake_account!()
+      alice = fake_user!(account)
+
+      # the page refuses them before it renders (`Bonfire.UI.Me.InstanceSettings`, a category tab gets `default_access:`)
+      conn(user: alice, account: account)
+      |> visit("/settings/instance/discussions")
+      |> assert_path("/error/unauthorized")
+      |> refute_has("[data-role=generated_settings]")
+    end
+
+    test "the Discussions page renders at account scope too" do
+      account = fake_account!()
+      alice = fake_user!(account)
+
+      conn(user: alice, account: account)
+      |> visit("/settings/account/discussions")
+      |> assert_has("[data-role=generated_settings] form", text: "Discussions default layout")
+      |> assert_has("[data-role=generated_settings] form", text: "Max nesting depth")
     end
 
     # test "show reaction counts (likes/boosts)" do
