@@ -38,7 +38,8 @@ defmodule Bonfire.UI.Social.InstanceSettingsReadOnlyTest do
 
   # a queued import job of `user`'s, waiting in the jobs table (tests may run Oban inline)
   defp queue_import_job(user, identifier) do
-    Oban.Job.new(%{"op" => "test_labelled_import", "user_id" => user.id, "identifier" => identifier},
+    Oban.Job.new(
+      %{"op" => "test_labelled_import", "user_id" => user.id, "identifier" => identifier},
       worker: "Bonfire.Common.Import",
       queue: "import"
     )
@@ -51,7 +52,11 @@ defmodule Bonfire.UI.Social.InstanceSettingsReadOnlyTest do
 
     view
     |> file_input(@import_form, :file, [
-      %{name: "list.csv", content: "Account address\nzz-instance-wide@example.org\n", type: "text/csv"}
+      %{
+        name: "list.csv",
+        content: "Account address\nzz-instance-wide@example.org\n",
+        type: "text/csv"
+      }
     ])
     |> render_upload("list.csv")
 
@@ -80,7 +85,9 @@ defmodule Bonfire.UI.Social.InstanceSettingsReadOnlyTest do
     assert html =~ @queued, "control: an admin's upload is queued"
   end
 
-  test "a role holding :block imports only block lists for the whole instance", %{account: account} do
+  test "a role holding :block imports only block lists for the whole instance", %{
+    account: account
+  } do
     blocker = Bonfire.Me.Fake.instance_role!(fake_user!(account), :block)
 
     html = import_instance_wide(conn(user: blocker, account: account), "following")
@@ -101,11 +108,15 @@ defmodule Bonfire.UI.Social.InstanceSettingsReadOnlyTest do
     queue_import_job(mediator, "zz-mine-1")
     queue_import_job(fake_user!(), "zz-theirs-1")
 
-    {:ok, _view, html} = live(conn(user: mediator, account: account), "/settings/instance/import_status")
+    {:ok, _view, html} =
+      live(conn(user: mediator, account: account), "/settings/instance/import_status")
+
     assert html =~ "zz-mine-1", "control: their own job is listed"
     refute html =~ "zz-theirs-1"
 
-    {:ok, _view, html} = live(conn(user: admin, account: admin_account), "/settings/instance/import_status")
+    {:ok, _view, html} =
+      live(conn(user: admin, account: admin_account), "/settings/instance/import_status")
+
     assert html =~ "zz-mine-1"
     assert html =~ "zz-theirs-1", "control: an admin sees everyone's"
   end
@@ -124,7 +135,10 @@ defmodule Bonfire.UI.Social.InstanceSettingsReadOnlyTest do
     assert html =~ "data-role=\"hidden_value\""
 
     {:ok, _view, html} =
-      live(conn(user: admin, account: admin_account), "/settings/instance/config_settings_registry")
+      live(
+        conn(user: admin, account: admin_account),
+        "/settings/instance/config_settings_registry"
+      )
 
     refute html =~ "data-role=\"hidden_value\"", "control: an admin sees them"
   end
