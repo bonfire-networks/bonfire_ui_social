@@ -88,6 +88,38 @@ defmodule Bonfire.UI.Social.Activity.MediaPlayerRenderTest do
     refute html =~ "data-vidstack"
   end
 
+  describe "Open Graph players" do
+    defp og_player(video) do
+      media(
+        path: "https://ads.example.com/ad/1",
+        media_type: "video/embed",
+        metadata: %{"facebook" => %{"type" => "video.other", "video" => video}}
+      )
+    end
+
+    test "control: a page's Open Graph player URL plays in an iframe" do
+      html = render_media(og_player("https://videos-cdn.example.com/ad/1.mp4"))
+
+      assert html =~ "https://videos-cdn.example.com/ad/1.mp4"
+      assert html =~ "<iframe"
+    end
+
+    # Unfurl nests `og:video:secure_url`, `og:video:type`… under `og:video`, which then becomes a map
+    test "an Open Graph player with its own properties plays its https URL in an iframe" do
+      html =
+        render_media(
+          og_player(%{
+            "secure_url" => "https://videos-cdn.example.com/ad/1.mp4",
+            "type" => "video/mp4",
+            "url" => "http://videos-cdn.example.com/ad/1.mp4"
+          })
+        )
+
+      assert html =~ "https://videos-cdn.example.com/ad/1.mp4"
+      assert html =~ "<iframe"
+    end
+  end
+
   # a `rich` oEmbed (SoundCloud, Spotify, Bandcamp…: oEmbed has no `audio` type) plays in place as a `video` one does: our own iframe of the provider's iframe `src`, never the provider's HTML
   describe "rich oEmbed players" do
     @soundcloud_html ~s|<iframe width="100%" height="166" scrolling="no" frameborder="no" src="https://w.soundcloud.com/player/?url=https%3A%2F%2Fapi.soundcloud.com%2Ftracks%2F1"></iframe><script>alert(1)</script>|
