@@ -10,6 +10,7 @@ defmodule Bonfire.UI.Social.SettingsTest do
   alias Bonfire.Social.Graph.Follows
   use Bonfire.Common.Config
   alias Bonfire.Common.Enums
+  require Bonfire.Common.Settings
 
   @moduletag :mneme
 
@@ -322,6 +323,134 @@ defmodule Bonfire.UI.Social.SettingsTest do
       |> visit("/settings/instance/discussions")
       |> assert_path("/error/unauthorized")
       |> refute_has("[data-role=generated_settings]")
+    end
+
+    @max_depth [:ui, :thread, :max_visual_depth]
+    @thread_mode [Bonfire.UI.Social.ThreadLive, :thread_mode]
+
+    # no product Discussions key declares `access:` yet, so plant it in the registry's cached data, with the page's `category_access` as boot would work it out (as `Bonfire.Common.SettingsDeclaredWriteTest` plants declarations)
+    defp plant_discussions_access(access_by_keys, category_access) do
+      original = Bonfire.Common.ConfigSettingsRegistry.cached_data()
+
+      planted =
+        access_by_keys
+        |> Enum.reduce(original, fn {keys, access}, data ->
+          keys = Config.keys_tree(keys)
+
+          data
+          |> update_in([:settings, keys, :declared], &Keyword.put(&1, :access, access))
+          |> update_in([:declared, :exact, keys], &Keyword.put(&1, :access, access))
+        end)
+        |> Map.update(:category_access, %{}, &Map.put(&1, :discussions, category_access))
+
+      :persistent_term.put(Bonfire.Common.ConfigSettingsRegistry, planted)
+      on_exit(fn -> :persistent_term.put(Bonfire.Common.ConfigSettingsRegistry, original) end)
+    end
+
+    defp plant_discussions_mediate_access,
+      do:
+        plant_discussions_access(%{@max_depth => [edit: :mediate]},
+          edit: [:configure, :mediate],
+          read: [:configure, :mediate]
+        )
+
+    # a save of `value` at instance scope, sent as the row's form would send it, whether or not the page renders a control for it
+    defp forge_instance_save(session, keys, value) do
+      params =
+        keys
+        |> Config.keys_tree()
+        |> Enum.map(&to_string/1)
+        |> List.foldr(value, fn key, acc -> %{key => acc} end)
+        |> Map.put("scope", "instance")
+
+      unwrap(session, fn view ->
+        Phoenix.LiveViewTest.render_hook(view, "Bonfire.Common.Settings:set", params)
+      end)
+    catch
+      :exit, _ -> session
+    end
+
+    defp stored_instance(keys), do: Bonfire.Common.Settings.get(keys, nil, :instance)
+
+    test "a role holding a Discussions key's edit: verb opens the instance Discussions page" do
+      plant_discussions_mediate_access()
+      account = fake_account!()
+      mediator = Bonfire.Me.Fake.instance_role!(fake_user!(account), :mediate)
+
+      conn(user: mediator, account: account)
+      |> visit("/settings/instance/discussions")
+      |> refute_path("/error/unauthorized")
+      |> assert_has("[data-role=generated_settings]")
+    end
+
+    test "a role holding no Discussions key's verb is refused the instance Discussions page" do
+      plant_discussions_mediate_access()
+      account = fake_account!()
+      blocker = Bonfire.Me.Fake.instance_role!(fake_user!(account), :block)
+
+      conn(user: blocker, account: account)
+      |> visit("/settings/instance/discussions")
+      |> assert_path("/error/unauthorized")
+    end
+
+    test "an admin still opens the instance Discussions page when its keys declare access" do
+      plant_discussions_mediate_access()
+      account = fake_account!()
+      admin = fake_admin!(account)
+
+      conn(user: admin, account: account)
+      |> visit("/settings/instance/discussions")
+      |> assert_has("[data-role=generated_settings]")
+    end
+
+    test "on the instance Discussions page, a role sees only the rows it may read, and saves the one it may edit" do
+      account = fake_account!()
+      admin = fake_admin!(account)
+
+      # control: an admin sees all four rows
+      conn(user: admin, account: account)
+      |> visit("/settings/instance/discussions")
+      |> assert_has("[data-role=generated_settings] form", text: "Max nesting depth")
+      |> assert_has("[data-role=generated_settings] form", text: "Discussions default layout")
+      |> assert_has("[data-role=generated_settings] form", text: "Discussions default sort")
+      |> assert_has("[data-role=generated_settings] form", text: "Reply context in feeds")
+
+      plant_discussions_mediate_access()
+      # an account of their own: the admin flag is on the account
+      mediator_account = fake_account!()
+      mediator = Bonfire.Me.Fake.instance_role!(fake_user!(mediator_account), :mediate)
+
+      conn(user: mediator, account: mediator_account)
+      |> visit("/settings/instance/discussions")
+      |> assert_has("[data-role=generated_settings] form select", count: 1)
+      |> assert_has("[data-role=generated_settings] form", text: "Max nesting depth")
+      |> refute_has("[data-role=generated_settings]", text: "Discussions default layout")
+      |> refute_has("[data-role=generated_settings]", text: "Discussions default sort")
+      |> refute_has("[data-role=generated_settings]", text: "Reply context in feeds")
+      |> PhoenixTest.select("5 levels", from: "Max nesting depth")
+
+      assert 5 == stored_instance(@max_depth)
+    end
+
+    test "on the instance Discussions page, a row the role may only read shows its value with no control, and a forged save of it is refused" do
+      account = fake_account!()
+
+      plant_discussions_access(
+        %{@max_depth => [edit: :mediate], @thread_mode => [edit: :configure, read: :mediate]},
+        edit: [:configure, :mediate],
+        read: [:configure, :mediate]
+      )
+
+      mediator = Bonfire.Me.Fake.instance_role!(fake_user!(account), :mediate)
+      before = stored_instance(@thread_mode)
+
+      conn(user: mediator, account: account)
+      |> visit("/settings/instance/discussions")
+      |> assert_has("[data-role=generated_settings] form", text: "Discussions default layout")
+      |> assert_has("[data-role=generated_settings] form select", count: 1)
+      |> forge_instance_save(@thread_mode, if(before == :flat, do: "nested", else: "flat"))
+
+      assert before == stored_instance(@thread_mode)
     end
 
     test "the Discussions page renders at account scope too" do
