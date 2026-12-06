@@ -1,6 +1,8 @@
 defmodule Bonfire.UI.Social.ImportLive do
   use Bonfire.UI.Common.Web, :stateful_component
 
+  Settings.declare_instance_tab(:blocks_import, access: [edit: :block, read: :mediate])
+
   prop selected_tab, :any
   prop scope, :atom, default: nil
   prop type, :atom, default: nil
