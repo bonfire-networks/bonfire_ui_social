@@ -318,7 +318,7 @@ defmodule Bonfire.UI.Social.SettingsTest do
       account = fake_account!()
       alice = fake_user!(account)
 
-      # the page refuses them before it renders (`Bonfire.UI.Me.InstanceSettings`, a category tab gets `default_access:`)
+      # the page refuses them before it renders (`Bonfire.UI.Me.InstanceSettings`: a category tab opens by its keys' `access:`)
       conn(user: alice, account: account)
       |> visit("/settings/instance/discussions")
       |> assert_path("/error/unauthorized")

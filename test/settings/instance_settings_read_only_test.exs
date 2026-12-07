@@ -6,8 +6,6 @@ defmodule Bonfire.UI.Social.InstanceSettingsReadOnlyTest do
   use Bonfire.UI.Social.ConnCase, async: false
   @moduletag :ui
 
-  alias Bonfire.UI.Me.InstanceSettings
-
   # the upload form, the only multipart one on the page (its `phx-submit` is a JS command, not the event name)
   @import_form "form[enctype='multipart/form-data']"
   @refused "You may not import blocks for the whole instance."
@@ -26,14 +24,16 @@ defmodule Bonfire.UI.Social.InstanceSettingsReadOnlyTest do
      admin: fake_admin!(admin_account)}
   end
 
-  # let `:mediate` look at `tab`, for this test's processes (config reads walk the process tree in tests)
+  # let `:mediate` look at `tab`, as a `declare_instance_tab` with a `read:` verb would, restored after the test
   defp readable_by_mediators(tab) do
-    tabs = Bonfire.Common.Config.get([InstanceSettings, :tabs], [], :bonfire_ui_me)
+    original = Bonfire.Common.ConfigSettingsRegistry.cached_data()
+    access = [edit: :configure, read: :mediate]
 
-    Process.put(
-      [:bonfire_ui_me, InstanceSettings, :tabs],
-      Keyword.put(tabs, tab, access: [edit: :configure, read: :mediate])
-    )
+    planted =
+      Map.update(original, :instance_tab_access, %{tab => access}, &Map.put(&1, tab, access))
+
+    :persistent_term.put(Bonfire.Common.ConfigSettingsRegistry, planted)
+    on_exit(fn -> :persistent_term.put(Bonfire.Common.ConfigSettingsRegistry, original) end)
   end
 
   # a queued import job of `user`'s, waiting in the jobs table (tests may run Oban inline)
