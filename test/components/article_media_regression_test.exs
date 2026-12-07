@@ -36,8 +36,9 @@ defmodule Bonfire.UI.Social.ArticleMediaRegressionTest do
     {:ok, conn: conn, account: account, me: me}
   end
 
-  defp upload_image!(me, attrs \\ %{}) do
-    {:ok, media} = Files.upload(ImageUploader, me, image_file(), attrs)
+  # pass a different `file` for a second image: identical bytes reuse the first upload's stored file and URL
+  defp upload_image!(me, attrs \\ %{}, file \\ image_file()) do
+    {:ok, media} = Files.upload(ImageUploader, me, file, attrs)
     media
   end
 
@@ -304,7 +305,7 @@ defmodule Bonfire.UI.Social.ArticleMediaRegressionTest do
 
     test "the attachment list leaves out inline media (unit)", %{me: me} do
       inline = upload_image!(me)
-      other = upload_image!(me)
+      other = upload_image!(me, %{}, icon_file())
       body = "Intro\n\n![](#{Bonfire.Files.inline_url(inline)})\n\nmore"
       article = publish_article_with_body!(me, body, [inline, other])
 
@@ -354,7 +355,7 @@ defmodule Bonfire.UI.Social.ArticleMediaRegressionTest do
       me: me
     } do
       inline = upload_image!(me)
-      other = upload_image!(me)
+      other = upload_image!(me, %{}, icon_file())
       body = "Intro\n\n![](#{Bonfire.Files.inline_url(inline)})\n\nmore"
       article = publish_article_with_body!(me, body, [inline, other])
 
@@ -796,7 +797,7 @@ defmodule Bonfire.UI.Social.ArticleMediaRegressionTest do
       me: me
     } do
       inline = upload_image!(me)
-      other = upload_image!(me)
+      other = upload_image!(me, %{}, icon_file())
 
       {:ok, _post} =
         Bonfire.Posts.publish(
