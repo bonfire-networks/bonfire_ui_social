@@ -16,7 +16,12 @@ defmodule Bonfire.UI.Social.ImportSuccessRateTest do
   # `count` import jobs of the person's in the given state, written straight to the jobs table so they wait there rather than running (tests may run Oban inline)
   defp insert_jobs(me, state, count) do
     for n <- 1..count do
-      Oban.Job.new(%{"op" => "follows_import", "user_id" => me.id, "identifier" => "someone#{n}@example.local"},
+      Oban.Job.new(
+        %{
+          "op" => "follows_import",
+          "user_id" => me.id,
+          "identifier" => "someone#{n}@example.local"
+        },
         worker: "Bonfire.Common.Import",
         queue: "import",
         state: state
@@ -28,7 +33,12 @@ defmodule Bonfire.UI.Social.ImportSuccessRateTest do
   defp success_rate(conn) do
     {:ok, view, _html} = live(conn, "/settings/user/import_status")
 
-    view |> element("[data-role=success_rate]") |> render() |> Floki.parse_fragment!() |> Floki.text() |> String.trim()
+    view
+    |> element("[data-role=success_rate]")
+    |> render()
+    |> Floki.parse_fragment!()
+    |> Floki.text()
+    |> String.trim()
   end
 
   test "queued jobs don't lower the success rate", %{conn: conn, me: me} do
