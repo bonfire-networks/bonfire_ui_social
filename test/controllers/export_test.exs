@@ -257,6 +257,40 @@ defmodule Bonfire.UI.Social.ExportTest do
     verify_outbox_json(conn.resp_body, ["Test post 1 content"])
   end
 
+  describe "media of the archive" do
+    alias Bonfire.UI.Social.ExportController
+    alias Bonfire.Files.ImageUploader
+
+    test "the archive of a user whose upload reused another user's file holds that file", %{
+      user: user
+    } do
+      assert {:ok, first} = Bonfire.Files.upload(ImageUploader, user, image_file(), %{})
+      other = fake_user!()
+      assert {:ok, reused} = Bonfire.Files.upload(ImageUploader, other, image_file(), %{})
+      # one stored file, two rows
+      assert reused.file.id == first.file.id
+
+      assert {_path, %Entrepot.Locator{id: id}} =
+               ExportController.user_media(other)
+               |> Enum.find(fn {path, _} -> path == reused.file.id end)
+
+      assert id == first.file.id
+    end
+
+    test "two rows of one user holding one stored file make one entry, not two with one name", %{
+      user: user
+    } do
+      assert {:ok, first} = Bonfire.Files.upload(ImageUploader, user, image_file(), %{})
+      assert {:ok, second} = Bonfire.Files.upload(ImageUploader, user, image_file(), %{})
+      assert second.file.id == first.file.id
+
+      paths = ExportController.user_media(user) |> Enum.map(fn {path, _} -> path end)
+
+      assert Enum.count(paths, &(&1 == first.file.id)) == 1
+      assert paths == Enum.uniq(paths)
+    end
+  end
+
   describe "zip archive" do
     test "archive export creates a valid zip file", %{conn: conn, user: user} do
       conn = conn |> assign(:current_user, user)

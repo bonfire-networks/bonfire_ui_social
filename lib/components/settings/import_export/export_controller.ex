@@ -917,6 +917,8 @@ defmodule Bonfire.UI.Social.ExportController do
       {_path, _locator} -> true
       _ -> false
     end)
+    # two rows can hold one stored file (an upload of the same bytes reuses it): one zip entry per path
+    |> Enum.uniq_by(fn {path, _locator} -> path end)
     |> Enums.filter_empty([])
   end
 
