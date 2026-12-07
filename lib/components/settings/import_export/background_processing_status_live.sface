@@ -58,7 +58,7 @@
             <#Icon iconify="ph:check-bold" class="size-6" />
           </div>
           <div class="stat-title text-xs">{l("Success Rate")}</div>
-          <div class="stat-value text-lg text-success">{@stats.success_rate || 0}%</div>
+          <div data-role="success_rate" class="stat-value text-lg text-success">{if @stats.success_rate, do: "#{@stats.success_rate}%", else: "-"}</div>
           <div class="stat-desc">{@stats.successful || 0} {l("successful")}</div>
         </div>
 

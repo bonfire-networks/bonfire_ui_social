@@ -303,7 +303,11 @@ defmodule Bonfire.UI.Social.BackgroundProcessingStatusLive do
       Map.get(basic_stats, "discarded", 0) +
         Map.get(basic_stats, "cancelled", 0) - pre_existing
 
-    success_rate = if total_jobs > 0, do: Float.round(successful / total_jobs * 100, 1), else: 0
+    # the rate only counts jobs that have finished, so queued or running ones don't lower it, and there is no rate until something has finished
+    finished_jobs = successful + failed_jobs
+
+    success_rate =
+      if finished_jobs > 0, do: Float.round(successful / finished_jobs * 100, 1), else: nil
 
     # Count by operation type
 
