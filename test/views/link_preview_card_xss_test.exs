@@ -92,5 +92,26 @@ defmodule Bonfire.UI.Social.LinkPreviewCardXSSTest do
         assert html =~ "A plain text"
       end
     end
+
+    test "a publisher object with no name falls back to the journal's container title" do
+      metadata = %{
+        "title" => "a paper",
+        "publisher" => %{
+          "@context" => "https://schema.org",
+          "@type" => "Organization",
+          "name" => nil
+        },
+        "container-title" => "Some Journal"
+      }
+
+      html = render_paper(media("https://doi.org/10.1000/xyz", metadata))
+      assert html =~ "Some Journal"
+    end
+
+    test "a publisher object with a name shows the name (control)" do
+      metadata = %{"title" => "a paper", "publisher" => %{"name" => "Nature"}}
+      html = render_paper(media("https://doi.org/10.1000/xyz", metadata))
+      assert html =~ "Nature"
+    end
   end
 end

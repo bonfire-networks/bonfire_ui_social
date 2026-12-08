@@ -19,9 +19,9 @@
                   <span class="text-sm badge badge-accent bg-accent/30 border-none !text-accent capitalize">{paper_type(@metadata)}</span>
 
                   <span class="text-sm text-muted mb-1">{e(@metadata, "journal-title", "value", nil) || e(@metadata, "citation_journal_title", nil) ||
-                      e(@metadata, "publisher", "name", nil) ||
-                      e(@metadata, "publisher", nil) || e(@metadata, "publicationTitle", nil) ||
-                      e(@metadata, "isPartOf", "name", nil) ||
+                      Bonfire.Common.Text.map_label(e(@metadata, "publisher", nil)) ||
+                      e(@metadata, "publicationTitle", nil) ||
+                      Bonfire.Common.Text.map_label(e(@metadata, "isPartOf", nil)) ||
                       e(@metadata, "container-title", nil)}
                   </span>
                 </div>
