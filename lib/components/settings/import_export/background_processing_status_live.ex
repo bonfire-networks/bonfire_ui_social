@@ -381,8 +381,10 @@ defmodule Bonfire.UI.Social.BackgroundProcessingStatusLive do
     # Batch fetch users to avoid N+1
     users_by_identifier = fetch_users_by_identifiers(identifiers)
 
+    media_urls = media_urls(jobs)
+
     jobs
-    |> Enum.map(&format_job(&1, users_by_identifier))
+    |> Enum.map(&format_job(&1, users_by_identifier, media_urls))
 
     # rescue
     #   error ->
@@ -390,10 +392,27 @@ defmodule Bonfire.UI.Social.BackgroundProcessingStatusLive do
     #     []
   end
 
-  defp format_job(job, users_by_identifier) do
-    op_code = get_in(job.args, ["op"])
+  # where each remote media job's file comes from, in one query (a job for a row that is gone has no entry)
+  defp media_urls(jobs) do
+    ids =
+      for %{args: %{"media_id" => id}} <- jobs, is_binary(id), uniq: true, do: id
+
+    with [_ | _] <- ids,
+         {:ok, rows} <- Bonfire.Common.Utils.maybe_apply(Bonfire.Files.Media, :many, [[id: ids]]) do
+      Map.new(rows, &{&1.id, &1.path})
+    else
+      _ -> %{}
+    end
+  end
+
+  # a remote media job has no op in its args: its queue says what it does
+  defp job_op(%{queue: "remote_media"}), do: "remote_media"
+  defp job_op(job), do: get_in(job.args, ["op"])
+
+  defp format_job(job, users_by_identifier, media_urls) do
+    op_code = job_op(job)
     op_type = op_code |> format_operation_type()
-    identifier = identifier(job.args)
+    identifier = identifier(job.args) || Map.get(media_urls, job.args["media_id"])
     target_user = if identifier, do: Map.get(users_by_identifier, identifier)
 
     # Extract error for special handling
@@ -452,19 +471,16 @@ defmodule Bonfire.UI.Social.BackgroundProcessingStatusLive do
 
   # defp type_group_op_codes(_), do: []
 
-  # Returns the list of Oban queue names for a given type group.
+  # The Oban queue names of a type group (a tab), from the groups configured next to the queues (nil for an unknown tab).
   defp type_group_queues("federation"),
-    do: [
-      "federator_incoming_mentions",
-      "federator_incoming",
-      "federator_incoming_follows",
-      "federator_incoming_unverified",
-      "federator_outgoing",
-      "remote_fetcher"
-    ]
+    do: Enum.map(Bonfire.Common.ObanPresets.federation_queues(), &to_string/1)
 
-  defp type_group_queues("import"),
-    do: ["import", "deletion", "video_transcode", "fetch_open_science"]
+  defp type_group_queues("import") do
+    case Bonfire.Common.ObanPresets.queue_group("import") do
+      nil -> nil
+      queues -> Enum.map(queues, &to_string/1)
+    end
+  end
 
   defp type_group_queues(_), do: nil
 
@@ -472,6 +488,7 @@ defmodule Bonfire.UI.Social.BackgroundProcessingStatusLive do
   defp format_operation_type("publish"), do: l("Prep for federation")
   defp format_operation_type("publish_one"), do: l("Outgoing federation")
   defp format_operation_type("incoming_ap_doc"), do: l("Incoming federation")
+  defp format_operation_type("remote_media"), do: l("Fetching remote file")
 
   defp format_operation_type("incoming_unverified_ap_doc"),
     do: l("Incoming federation (unverified)")
@@ -548,6 +565,7 @@ defmodule Bonfire.UI.Social.BackgroundProcessingStatusLive do
   def friendly_operation("incoming_unverified_ap_doc", _), do: l("Receiving activity")
   def friendly_operation("publish_one", _), do: l("Sending activity")
   def friendly_operation("publish", _), do: l("Preparing to send")
+  def friendly_operation("remote_media", _), do: l("Fetching remote file")
 
   # an import op says what its jobs do through the extension that handles it, else its label, else its code
   def friendly_operation(op_code, detail) do
