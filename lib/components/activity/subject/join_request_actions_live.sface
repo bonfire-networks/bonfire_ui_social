@@ -20,7 +20,7 @@
     :if={@request_status in [:pending, :declined]}
     for={Phoenix.Component.to_form(%{})}
     id={"#{@id}-form"}
-    phx-submit="Bonfire.Social.Graph.Follows:review_join_request"
+    phx-submit="Bonfire.Social.Requests:review"
     phx-target={@myself}
     class="flex flex-wrap items-center gap-2"
   >

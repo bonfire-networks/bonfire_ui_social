@@ -97,10 +97,11 @@ defmodule Bonfire.UI.Social.Activity.SubjectMinimalLive do
       object_state_phrase(experience, object)
   end
 
-  @doc "Whether the reader is the one who did it, for a follow or a join: their own request, granted. Its row leads with what they were let into, since they are the subject."
+  @doc "Whether the reader is the one who did it, for a follow, a join or going to an event: their own request, granted. Its row leads with what they were let into, since they are the subject."
   def own_act?(experience, subject_id, current_user_id),
     do:
-      experience in [:follow, :join] and not is_nil(subject_id) and subject_id == current_user_id
+      experience in [:follow, :join, :rsvp_going] and not is_nil(subject_id) and
+        subject_id == current_user_id
 
   @doc "What an email of this row says happened, as `notification_phrase/5` or else the plain word, the way the row's template does."
   def email_phrase(assigns) do

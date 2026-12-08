@@ -6,6 +6,9 @@ defmodule Bonfire.UI.Social.Activity.JoinRequestActionsLive do
 
   @doc "The group asked to join, to tell whether it is hosted here, where its moderators approve, or on another instance, which does."
   prop group, :any, default: nil
+
+  @doc "A stateful component to tell, as `{component_module, component_id}`, after a request is decided: it receives an update with `request_decided: %{request_id:, status:}`. For a list that shows more than the request itself (eg. counts), which then refreshes."
+  prop on_decided, :any, default: nil
   data request_status, :atom, default: nil
   data request_error, :string, default: nil
   data remote_group?, :boolean, default: false
