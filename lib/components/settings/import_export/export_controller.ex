@@ -6,6 +6,9 @@ defmodule Bonfire.UI.Social.ExportController do
   # TODO: move some of the logic to backend module(s)
 
   def csv_download(conn, %{"type" => type} = params) do
+    # before `send_chunked`, which sends the `200` status
+    check_instance_wide!(conn, params)
+
     conn
     |> put_resp_content_type("text/csv")
     |> put_resp_header("content-disposition", "attachment; filename=\"export_#{type}.csv\"")
@@ -15,6 +18,19 @@ defmodule Bonfire.UI.Social.ExportController do
     |> csv_content(type, scope: params["scope"])
     |> from_ok()
   end
+
+  # the instance's own lists are for whoever may open the instance blocks export tab, looking being enough to download them
+  defp check_instance_wide!(conn, %{"scope" => "instance_wide"}) do
+    if is_nil(
+         maybe_apply(Bonfire.UI.Me.InstanceSettings, :access, [conn, :blocks_export],
+           fallback_return: nil
+         )
+       ),
+       do: raise(Bonfire.Fail, :unauthorized),
+       else: :ok
+  end
+
+  defp check_instance_wide!(_conn, _params), do: :ok
 
   def json_download(conn, %{"type" => type} = params) do
     conn
@@ -549,7 +565,8 @@ defmodule Bonfire.UI.Social.ExportController do
         maybe_chunk(conn, [fields] |> CSV.dump_to_iodata())
       end || {:ok, conn}
 
-    if to_string(opts[:scope]) == "instance_wide" do
+    # strict, as `check_instance_wide!/2` matches only the binary: a list param such as `scope[]=instance_wide` must not read as instance-wide
+    if opts[:scope] == "instance_wide" do
       Bonfire.Boundaries.Blocks.instance_wide_circles(block_type)
       |> List.first()
       |> Bonfire.Boundaries.Circles.get_for_instance()

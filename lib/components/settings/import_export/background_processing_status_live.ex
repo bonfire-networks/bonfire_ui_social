@@ -94,7 +94,7 @@ defmodule Bonfire.UI.Social.BackgroundProcessingStatusLive do
 
   # everyone's jobs only for those who may configure the instance; anyone else, e.g. a role that may only look at the instance settings tab, sees their own
   defp allowed_scope(:instance_wide, socket) do
-    if Bonfire.Boundaries.can?(socket, :configure, :instance) == true,
+    if Bonfire.Common.Settings.can_configure_instance?(socket) == true,
       do: :instance_wide,
       else: nil
   end

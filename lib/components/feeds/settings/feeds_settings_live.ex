@@ -10,7 +10,7 @@ defmodule Bonfire.UI.Social.FeedsSettingsLive do
   @doc "Renders feed defaults and permitted built-in and custom preset settings."
   def render(assigns) do
     if assigns[:scope] == :instance and
-         Bonfire.Boundaries.can?(assigns[:__context__], :configure, :instance) != true do
+         Bonfire.Common.Settings.can_configure_instance?(assigns[:__context__]) != true do
       raise Bonfire.Fail, :unauthorized
     else
       # loaded once, for the default feed select and the list of pins
