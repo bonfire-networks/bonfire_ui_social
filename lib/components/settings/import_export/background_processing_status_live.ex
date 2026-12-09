@@ -399,11 +399,21 @@ defmodule Bonfire.UI.Social.BackgroundProcessingStatusLive do
 
     with [_ | _] <- ids,
          {:ok, rows} <- Bonfire.Common.Utils.maybe_apply(Bonfire.Files.Media, :many, [[id: ids]]) do
-      Map.new(rows, &{&1.id, &1.path})
+      Map.new(rows, &{&1.id, media_source(&1)})
     else
       _ -> %{}
     end
   end
+
+  # the origin once the row has been filled (its `path` is then our own storage), as `Bonfire.Files.InlineMedia` reads the urls a row was fetched from
+  defp media_source(%{metadata: %{} = metadata, path: path}) do
+    case List.wrap(Map.get(metadata, "urls") || Map.get(metadata, :urls)) do
+      [origin | _] when is_binary(origin) and origin != "" -> origin
+      _ -> path
+    end
+  end
+
+  defp media_source(%{path: path}), do: path
 
   # a remote media job has no op in its args: its queue says what it does
   defp job_op(%{queue: "remote_media"}), do: "remote_media"

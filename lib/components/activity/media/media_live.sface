@@ -429,3 +429,23 @@
     </div>
   {/if}
 </div>
+
+{!-- media of another server that is to be stored here and isn't yet: a link to its origin, whatever its kind, so nothing is requested from the origin until it is stored --}
+<div
+  :if={@link_to_origin_list != [] && @showing_within not in [:smart_input, :pinned]}
+  data-id="remote_media_links"
+  class="flex flex-col gap-1 my-2 text-sm"
+>
+  {#for m <- @link_to_origin_list}
+    <a
+      href={Bonfire.Common.Media.media_url(m)}
+      target="_blank"
+      rel="noopener noreferrer"
+      data-role="open_original"
+      class="link flex items-center gap-1"
+    >
+      <#Icon iconify="ph:link-simple" class="size-4" />
+      <span>{l("Open original")}</span>
+    </a>
+  {/for}
+</div>
