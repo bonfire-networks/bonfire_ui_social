@@ -52,9 +52,11 @@ defmodule Bonfire.UI.Social.Activity.MediaLive do
   prop multimedia_types, :list, default: @multimedia_types
 
   def render(assigns) do
-    media =
+    # media of another server that is to be stored here and isn't yet shows as a link to its origin, so the viewer's browser doesn't request it (see `Bonfire.Files.RemoteMedia.mark_pending/2`)
+    {link_to_origin_list, media} =
       assigns[:media]
       |> the_medias()
+      |> Enum.split_with(&Bonfire.Files.RemoteMedia.pending?/1)
 
     # Split media into categories: images, videos, gifs, audio/embeds, links
     {image_list, video_list, gif_list, audio_embed_list, link_list} =
@@ -155,6 +157,7 @@ defmodule Bonfire.UI.Social.Activity.MediaLive do
       |> assign(:multimedia_types, @multimedia_types)
       |> assign(:multimedia_list, multimedia_list)
       |> assign(:link_list, link_list)
+      |> assign(:link_to_origin_list, link_to_origin_list)
       |> assign(:multimedia_count, multimedia_count)
       |> assign(:image_count, image_count)
       |> assign(:video_count, video_count)

@@ -74,6 +74,31 @@ defmodule Bonfire.UI.Social.FederationStatusSignatureNotesTest do
     assert html =~ "media-origin.example.com"
   end
 
+  test "a remote media job of a row that has been filled shows the origin, not our storage path",
+       %{conn: conn, me: me} do
+    origin = "https://media-origin-filled.example.com/files/fox.png"
+
+    # a row as the job leaves it: a local file in `path`, the origin only in `metadata["urls"]`
+    media = Bonfire.Social.Fake.upload_media(:images, me, "filled")
+
+    assert is_binary(media.path) and media.path != "",
+           "control: the row has a local path"
+
+    media =
+      media
+      |> Ecto.Changeset.change(metadata: Map.put(media.metadata || %{}, "urls", [origin]))
+      |> Bonfire.Common.Repo.update!()
+
+    Bonfire.Files.RemoteMediaWorker.new(%{"media_id" => media.id})
+    |> Bonfire.Common.Repo.insert!()
+
+    {:ok, _view, html} = live(conn, "/settings/instance/federation_status")
+
+    assert html =~ "Fetching remote file", "control: the job is listed"
+    assert html =~ "media-origin-filled.example.com"
+    refute html =~ "/data/uploads"
+  end
+
   test "the federation tab lists the queues of the configured federation group", %{
     conn: conn,
     me: me

@@ -936,7 +936,8 @@ defmodule Bonfire.UI.Social.ActivityLive do
     # the media its body places and the body cut there, found once for both the attachment list and the note's body
     # not for a quote request, which shows neither the quoted post's body nor its attachments here: the quoted post is its own `ActivityLive`, which finds them
     inline =
-      if can_read? and experience != :quote_request, do: split_inline_media(activity, object)
+      if can_read? and experience != :quote_request,
+        do: split_inline_media(activity, object, opts[:remote_media_scope])
 
     {primary_image, attachments_component} =
       cond do
@@ -1388,6 +1389,14 @@ defmodule Bonfire.UI.Social.ActivityLive do
                 cw: @cw,
                 hashtags: @hashtags,
                 hide_content: e(@object_boundary, :hide_content, nil),
+                remote_media_scope:
+                  if(@is_remote,
+                    do:
+                      maybe_apply(Bonfire.Files.RemoteMediaPresets, :scope, [
+                        @object_boundary,
+                        @object_type
+                      ])
+                  ),
                 can_read:
                   can_read?(@__context__, @object_boundary) or
                     moderating_flag?(@__context__, @experienced_as, @showing_within)
@@ -2991,7 +3000,7 @@ defmodule Bonfire.UI.Social.ActivityLive do
     [Bonfire.UI.Social.Activity.UnknownLive]
   end
 
-  # `inline`: what `split_inline_media/2` found
+  # `inline`: what `split_inline_media/3` found
   defp primary_image_and_component_maybe_attachments(
          object_type,
          activity,
@@ -3011,7 +3020,8 @@ defmodule Bonfire.UI.Social.ActivityLive do
   end
 
   # the object's attached media, the media its body places and the body cut there, in one pass (`Bonfire.Files.InlineMedia.split/3`), cut with the options its body is rendered with (`Bonfire.UI.Common.HtmlBodyLive`, which a note never gives `is_remote`)
-  defp split_inline_media(activity, object) do
+  # `remote_media_scope`: for the media of a remote object, where the presets keep it (see `Bonfire.Files.RemoteMediaPresets.scope/2`): what they keep here and has no file yet is marked, so it shows as a link to its origin (`MediaLive`, and the body's images through `split/3`); nil for a local object
+  defp split_inline_media(activity, object, remote_media_scope) do
     # e(activity, :files, nil) || e(object, :files, nil) || e(activity, :media, nil) ||
     #   e(object, :media, nil),
     # the first that has any: an empty list is truthy, so a loaded but empty `activity.files` hid the object's own
@@ -3025,6 +3035,14 @@ defmodule Bonfire.UI.Social.ActivityLive do
         ],
         &Enums.filter_empty(&1, nil)
       )
+
+    media =
+      if remote_media_scope,
+        do:
+          maybe_apply(Bonfire.Files.RemoteMedia, :mark_pending, [media, remote_media_scope],
+            fallback_return: media
+          ),
+        else: media
 
     maybe_apply(
       Bonfire.Files.InlineMedia,
