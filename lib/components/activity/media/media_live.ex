@@ -129,7 +129,20 @@ defmodule Bonfire.UI.Social.Activity.MediaLive do
       case assigns[:autoplay] do
         nil ->
           case assigns[:viewing_main_object] &&
-                 Settings.get(
+                 Settings.declare_and_get(
+                   [
+                     category: :appearance,
+                     name: l("Autoplay media attachments"),
+                     description: l("Choose when to autoplay video or audio attachments"),
+                     scopes: [:user, :instance],
+                     type: {:enum, [true, false]},
+                     # `nil` is not a stored value: picking it removes the scope's own choice
+                     labels: %{
+                       true => l("When viewing a post directly"),
+                       nil => l("Only when clicking on a post in a feed"),
+                       false => l("Never")
+                     }
+                   ],
                    [Bonfire.UI.Social.Activity.MediaLive, :autoplay],
                    nil,
                    assigns[:__context__]

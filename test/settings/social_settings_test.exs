@@ -335,6 +335,56 @@ defmodule Bonfire.UI.Social.SettingsTest do
       )
     end
 
+    test "picking Match the interface preset restyles icons with the preset's weight" do
+      account = fake_account!()
+      alice = fake_user!(account)
+
+      Bonfire.Common.Settings.put([:ui, :theme, :ui_preset], "typographic", current_user: alice)
+
+      Bonfire.Common.Settings.put([:ui, :theme, :icon_weight], "duotone",
+        current_user: Bonfire.Me.Users.get_current(alice.id)
+      )
+
+      keys =
+        Bonfire.Common.ConfigSettingsRegistry.in_category(:appearance, :user)
+        |> Enum.find_value(fn {keys, _declaration, _access} ->
+          if List.last(keys) == :icon_weight, do: keys
+        end)
+
+      {:ok, view, _html} =
+        live(
+          conn(user: Bonfire.Me.Users.get_current(alice.id), account: account),
+          "/settings/user/appearance"
+        )
+
+      view
+      |> element("form[data-scope=#{Bonfire.UI.Common.DeclaredSettingLive.dom_id(keys)}]")
+      |> render_change(
+        keys
+        |> Bonfire.Common.Settings.LiveHandler.input_name()
+        |> Enum.join()
+        |> Kernel.<>("=")
+        |> Plug.Conn.Query.decode()
+        |> Map.put("_target", Enum.map(keys, &to_string/1))
+      )
+
+      # Typographic pairs with Solid (`ThemeHelper.default_icon_weight_for/1`)
+      assert_push_event(view, "set_icon_weight", %{weight: "fill"})
+    end
+
+    test "the Animal avatars row takes its name and description from its declaration only" do
+      declaration =
+        Bonfire.Common.ConfigSettingsRegistry.in_category(:appearance, :user)
+        |> Enum.find_value(fn {keys, declaration, _access} ->
+          if List.last(keys) == :animal_avatars, do: declaration
+        end)
+
+      assert declaration[:name] == "Animal avatars"
+
+      assert declaration[:description] ==
+               "Show randomly-generated animal avatars for users without a profile picture?"
+    end
+
     test "the Appearance page saves each autoplay option" do
       account = fake_account!()
       alice = fake_user!(account)
