@@ -335,7 +335,7 @@ defmodule Bonfire.UI.Social.ThreadLive do
           Settings.declare_and_get(
             [
               category: :discussions,
-              name: l("Discussions default layout"),
+              name: l("Default layout"),
               description:
                 l(
                   "Select the default way to view discussions (can always change in the feed controls options)"
@@ -345,7 +345,7 @@ defmodule Bonfire.UI.Social.ThreadLive do
               labels: %{nested: l("Nested threads"), flat: l("Flat")}
             ],
             [Bonfire.UI.Social.ThreadLive, :thread_mode],
-            nil,
+            :nested,
             assigns(socket)[:__context__]
           )
 
@@ -368,7 +368,7 @@ defmodule Bonfire.UI.Social.ThreadLive do
          Settings.declare_and_get(
            [
              category: :discussions,
-             name: l("Discussions default sort"),
+             name: l("Default sort"),
              description:
                l(
                  "Select the default sorting options for viewing discussions (can always change in the feed controls options)"

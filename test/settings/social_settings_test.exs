@@ -233,7 +233,7 @@ defmodule Bonfire.UI.Social.SettingsTest do
 
       conn =
         within(conn, "[data-role=generated_settings]", fn c ->
-          PhoenixTest.select(c, "Discussions default layout", option: "Flat")
+          PhoenixTest.select(c, "Default layout", option: "Flat")
         end)
 
       # Check thread layout is flat
@@ -268,7 +268,7 @@ defmodule Bonfire.UI.Social.SettingsTest do
 
       conn =
         within(conn, "[data-role=generated_settings]", fn c ->
-          PhoenixTest.select(c, "Discussions default sort", option: "Amount of replies")
+          PhoenixTest.select(c, "Default sort", option: "Amount of replies")
         end)
 
       # Check thread is sorted by replies
@@ -285,9 +285,9 @@ defmodule Bonfire.UI.Social.SettingsTest do
       |> assert_has("[data-role=generated_settings]",
         text: "How discussions are laid out and sorted"
       )
-      |> assert_has("[data-role=generated_settings]", text: "Discussions default layout")
+      |> assert_has("[data-role=generated_settings]", text: "Default layout")
       |> assert_has("[data-role=generated_settings]", text: "Max nesting depth")
-      |> assert_has("[data-role=generated_settings]", text: "Discussions default sort")
+      |> assert_has("[data-role=generated_settings]", text: "Default sort")
       |> assert_has("[data-role=generated_settings]", text: "Reply context in feeds")
     end
 
@@ -304,13 +304,88 @@ defmodule Bonfire.UI.Social.SettingsTest do
       |> refute_has("form[data-scope=reply_context_mode]")
     end
 
+    test "the Appearance page lists the settings moved from Behaviours" do
+      account = fake_account!()
+      alice = fake_user!(account)
+
+      conn(user: alice, account: account)
+      |> visit("/settings/user/appearance")
+      |> assert_has("[data-role=generated_settings]", text: "Interface preset")
+      |> assert_has("[data-role=generated_settings]", text: "Icon style")
+      |> assert_has("[data-role=generated_settings]", text: "Autoplay media attachments")
+      |> assert_has("[data-role=generated_settings]", text: "Animal avatars")
+      |> assert_has("[data-role=generated_settings]", text: "Typeface")
+    end
+
+    test "an unset Icon style shows that it follows the interface preset" do
+      account = fake_account!()
+      alice = fake_user!(account)
+
+      keys =
+        Bonfire.Common.ConfigSettingsRegistry.in_category(:appearance, :user)
+        |> Enum.find_value(fn {keys, _declaration, _access} ->
+          if List.last(keys) == :icon_weight, do: keys
+        end)
+
+      conn(user: alice, account: account)
+      |> visit("/settings/user/appearance")
+      |> assert_has(
+        "form[data-scope=#{Bonfire.UI.Common.DeclaredSettingLive.dom_id(keys)}] option[selected]",
+        text: "Match the interface preset"
+      )
+    end
+
+    test "the Appearance page saves each autoplay option" do
+      account = fake_account!()
+      alice = fake_user!(account)
+      conn = conn(user: alice, account: account)
+
+      keys =
+        Bonfire.Common.ConfigSettingsRegistry.in_category(:appearance, :user)
+        |> Enum.find_value(fn {keys, _declaration, _access} ->
+          if List.last(keys) == :autoplay, do: keys
+        end)
+
+      {:ok, view, _html} = live(conn, "/settings/user/appearance")
+
+      for {value, expected} <- [{"true", true}, {"false", false}] do
+        view
+        |> element("form[data-scope=#{Bonfire.UI.Common.DeclaredSettingLive.dom_id(keys)}]")
+        |> render_change(
+          keys
+          |> Bonfire.Common.Settings.LiveHandler.input_name()
+          |> Enum.join()
+          |> Kernel.<>("=" <> value)
+          |> Plug.Conn.Query.decode()
+        )
+
+        assert Bonfire.Common.Settings.get([Bonfire.UI.Social.Activity.MediaLive, :autoplay], nil,
+                 current_user: Bonfire.Me.Users.get_current(alice.id)
+               ) == expected
+      end
+    end
+
+    test "Behaviours links to the Appearance page instead of showing its moved settings" do
+      account = fake_account!()
+      alice = fake_user!(account)
+
+      conn(user: alice, account: account)
+      |> visit("/settings/user/preferences/behaviours")
+      |> assert_has("a[href='/settings/user/appearance']", text: "Appearance settings")
+      |> refute_has("form[data-scope=set_ui_preset]")
+      |> refute_has("form[data-scope=set_icon_weight]")
+      |> refute_has("form[data-scope=set_autoplay_media]")
+      |> refute_has("form[data-scope=set_animal_avatar]")
+      |> refute_has("form[data-scope=set_font]")
+    end
+
     test "an instance admin gets the Discussions defaults at instance scope" do
       account = fake_account!()
       admin = fake_admin!(account)
 
       conn(user: admin, account: account)
       |> visit("/settings/instance/discussions")
-      |> assert_has("[data-role=generated_settings] form", text: "Discussions default layout")
+      |> assert_has("[data-role=generated_settings] form", text: "Default layout")
       |> assert_has("[data-role=generated_settings] form", text: "Reply context in feeds")
     end
 
@@ -411,8 +486,8 @@ defmodule Bonfire.UI.Social.SettingsTest do
       conn(user: admin, account: account)
       |> visit("/settings/instance/discussions")
       |> assert_has("[data-role=generated_settings] form", text: "Max nesting depth")
-      |> assert_has("[data-role=generated_settings] form", text: "Discussions default layout")
-      |> assert_has("[data-role=generated_settings] form", text: "Discussions default sort")
+      |> assert_has("[data-role=generated_settings] form", text: "Default layout")
+      |> assert_has("[data-role=generated_settings] form", text: "Default sort")
       |> assert_has("[data-role=generated_settings] form", text: "Reply context in feeds")
 
       plant_discussions_mediate_access()
@@ -424,8 +499,8 @@ defmodule Bonfire.UI.Social.SettingsTest do
       |> visit("/settings/instance/discussions")
       |> assert_has("[data-role=generated_settings] form select", count: 1)
       |> assert_has("[data-role=generated_settings] form", text: "Max nesting depth")
-      |> refute_has("[data-role=generated_settings]", text: "Discussions default layout")
-      |> refute_has("[data-role=generated_settings]", text: "Discussions default sort")
+      |> refute_has("[data-role=generated_settings]", text: "Default layout")
+      |> refute_has("[data-role=generated_settings]", text: "Default sort")
       |> refute_has("[data-role=generated_settings]", text: "Reply context in feeds")
       |> PhoenixTest.select("5 levels", from: "Max nesting depth")
 
@@ -446,7 +521,7 @@ defmodule Bonfire.UI.Social.SettingsTest do
 
       conn(user: mediator, account: account)
       |> visit("/settings/instance/discussions")
-      |> assert_has("[data-role=generated_settings] form", text: "Discussions default layout")
+      |> assert_has("[data-role=generated_settings] form", text: "Default layout")
       |> assert_has("[data-role=generated_settings] form select", count: 1)
       |> forge_instance_save(@thread_mode, if(before == :flat, do: "nested", else: "flat"))
 
@@ -459,7 +534,7 @@ defmodule Bonfire.UI.Social.SettingsTest do
 
       conn(user: alice, account: account)
       |> visit("/settings/account/discussions")
-      |> assert_has("[data-role=generated_settings] form", text: "Discussions default layout")
+      |> assert_has("[data-role=generated_settings] form", text: "Default layout")
       |> assert_has("[data-role=generated_settings] form", text: "Max nesting depth")
     end
 
