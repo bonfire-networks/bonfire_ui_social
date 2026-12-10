@@ -488,11 +488,10 @@ defmodule Bonfire.UI.Social.SettingsTest do
         |> List.foldr(value, fn key, acc -> %{key => acc} end)
         |> Map.put("scope", "instance")
 
+      # not wrapped in a `catch`, so a crashed handler fails the test instead of passing as a refusal
       unwrap(session, fn view ->
         Phoenix.LiveViewTest.render_hook(view, "Bonfire.Common.Settings:set", params)
       end)
-    catch
-      :exit, _ -> session
     end
 
     defp stored_instance(keys), do: Bonfire.Common.Settings.get(keys, nil, :instance)
@@ -574,6 +573,8 @@ defmodule Bonfire.UI.Social.SettingsTest do
       |> assert_has("[data-role=generated_settings] form", text: "Default layout")
       |> assert_has("[data-role=generated_settings] form select", count: 1)
       |> forge_instance_save(@thread_mode, if(before == :flat, do: "nested", else: "flat"))
+      # the error `Settings.check_declared/2` gives for a key the role may not edit
+      |> assert_has("[data-id=flash_error]", text: "needs a permission")
 
       assert before == stored_instance(@thread_mode)
     end
