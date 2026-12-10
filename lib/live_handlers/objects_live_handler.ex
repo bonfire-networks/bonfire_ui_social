@@ -560,13 +560,10 @@ defmodule Bonfire.Social.Objects.LiveHandler do
                   {:error, msg}
 
                 true ->
+                  # only the id is known here, and a visitor who can't see the object mustn't make us load it, so the remote interaction page looks it up when opened
                   url =
-                    maybe_apply(
-                      Bonfire.UI.Me.RemoteInteractionLive,
-                      :generate_url,
-                      ["read", thing, Bonfire.Common.URIs.canonical_url(id), socket],
-                      fallback_return: "/login"
-                    )
+                    Bonfire.UI.Common.remote_interaction_url("read", thing, id, socket) ||
+                      "/login"
 
                   socket
                   |> assign_error(msg)
