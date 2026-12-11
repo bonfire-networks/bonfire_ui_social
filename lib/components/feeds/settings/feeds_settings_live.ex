@@ -5,14 +5,16 @@ defmodule Bonfire.UI.Social.FeedsSettingsLive do
 
   Settings.declare_settings_category(:interface,
     name: l("Interface"),
-    description: l("Instance-wide defaults for navigation and lists.")
+    description: l("Instance-wide defaults for navigation and lists."),
+    parent: :look
   )
 
   # read in this component's template and in the feed widgets' (`widget_feeds_live.sface`, `widget_feed_description_live.sface`), so declared here rather than at a read
   Settings.declare_key([:ui, :sidebar, :disable_feeds_customization],
     category: :interface,
     name: l("Disable user feed customization"),
-    description: l("When enabled, users cannot customize which feed presets appear in their sidebar."),
+    description:
+      l("When enabled, users cannot customize which feed presets appear in their sidebar."),
     scopes: [:instance],
     access: [read: :edit],
     type: :boolean

@@ -1233,7 +1233,7 @@ defmodule Bonfire.UI.Social.ActivityLive do
         "unread-activity":
           is_nil(e(@activity, :seen, nil)) and @showing_within == :notifications and
             is_nil(@activity_inception),
-        "active-activity":
+        "active-activity highlighted":
           @highlight_activity_id == @activity_id and
             @showing_within not in [:smart_input, :pinned] and @viewing_main_object == false
       ]}

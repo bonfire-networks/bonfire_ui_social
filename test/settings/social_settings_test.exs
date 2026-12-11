@@ -645,4 +645,297 @@ defmodule Bonfire.UI.Social.SettingsTest do
     #   assert_has(conn, "[data-role=reply_count]")
     # end
   end
+
+  describe "Settings search" do
+    @nesting_anchor Bonfire.UI.Common.DeclaredSettingLive.dom_id([
+                      :bonfire,
+                      :ui,
+                      :thread,
+                      :max_visual_depth
+                    ])
+
+    test "a result is a name and a description linking to its row on its page" do
+      account = fake_account!()
+      # the results are all on one page, so with the default they would show as rows, not links
+      me =
+        current_user(
+          Bonfire.Common.Settings.put([Bonfire.UI.Me.SettingsSearchLive, :show_forms], :never,
+            current_user: fake_user!(account)
+          )
+        )
+
+      conn(user: me, account: account)
+      |> visit("/settings/user/search?q=nesting")
+      |> assert_has("#settings_search_results", text: "Max nesting depth")
+      |> assert_has(
+        "#settings_search_results a[href='/settings/user/discussions?highlight=#{@nesting_anchor}#highlighted']"
+      )
+      # the category path, root first, is the link's text
+      |> assert_has("#settings_search_results a", text: "Discussions")
+      |> click_link("Max nesting depth")
+      |> assert_path("/settings/user/discussions")
+      |> assert_has("##{@nesting_anchor}")
+    end
+
+    test "a term nothing matches shows the empty message" do
+      account = fake_account!()
+
+      conn(user: fake_user!(account), account: account)
+      |> visit("/settings/user/search?q=zzz_no_such_setting")
+      |> assert_has("#settings_search_empty", text: "No settings match")
+      |> refute_has("#settings_search_results")
+    end
+
+    test "a term only a keyword holds finds the setting" do
+      account = fake_account!()
+
+      conn(user: fake_user!(account), account: account)
+      |> visit("/settings/user/search?q=threaded")
+      |> assert_has("#settings_search_results", text: "Default layout")
+    end
+
+    test "the results page has no search input of its own, the sidebar's shows the term" do
+      account = fake_account!()
+
+      conn(user: fake_user!(account), account: account)
+      |> visit("/settings/user/search?q=nesting")
+      # the results' rows have inputs of their own, but no search box
+      |> refute_has("#settings_search input[type=search]")
+      |> assert_has("#sidebar_settings_search_user input[type=search]", count: 1)
+      |> assert_has("#sidebar_settings_search_user_input[value='nesting']")
+    end
+
+    test "submitting the sidebar form on a settings page opens the results" do
+      account = fake_account!()
+
+      conn(user: fake_user!(account), account: account)
+      |> visit("/settings/user/discussions")
+      |> within("#sidebar_settings_search_user", fn session ->
+        session
+        |> fill_in("Search settings", with: "sort")
+        |> submit()
+      end)
+      |> assert_path("/settings/user/search", query_params: %{q: "sort"})
+      |> assert_has("#settings_search_results", text: "Default sort")
+    end
+
+    test "submitting the sidebar form as an admin at instance scope opens the instance results" do
+      account = fake_account!()
+
+      conn(user: fake_admin!(account), account: account)
+      |> visit("/settings/instance/discussions")
+      |> within("#sidebar_settings_search_instance", fn session ->
+        session
+        |> fill_in("Search settings", with: "sort")
+        |> submit()
+      end)
+      |> assert_path("/settings/instance/search", query_params: %{q: "sort"})
+      |> assert_has("#settings_search_results", text: "Default sort")
+    end
+
+    test "typing in the sidebar input searches as you type" do
+      account = fake_account!()
+
+      conn(user: fake_user!(account), account: account)
+      |> visit("/settings/user/discussions")
+      |> within("#sidebar_settings_search_user", &fill_in(&1, "Search settings", with: "sort"))
+      |> assert_path("/settings/user/search", query_params: %{q: "sort"})
+      |> assert_has("#settings_search_results", text: "Default sort")
+      |> within("#sidebar_settings_search_user", &fill_in(&1, "Search settings", with: "nest"))
+      |> assert_path("/settings/user/search", query_params: %{q: "nest"})
+      |> assert_has("#settings_search_results", text: "Max nesting depth")
+      |> refute_has("#settings_search_results", text: "Default sort")
+    end
+
+    test "typing an empty term stays on the current page" do
+      account = fake_account!()
+
+      conn(user: fake_user!(account), account: account)
+      |> visit("/settings/user/discussions")
+      |> within("#sidebar_settings_search_user", &fill_in(&1, "Search settings", with: ""))
+      |> assert_path("/settings/user/discussions")
+    end
+
+    test "an admin sees the two tabs and the Instance settings one carries the term over" do
+      account = fake_account!()
+
+      conn(user: fake_admin!(account), account: account)
+      |> visit("/settings/user/search?q=sort")
+      |> assert_has("[data-role=settings_search_tabs] a[href='/settings/user/search?q=sort']",
+        text: "My settings"
+      )
+      |> assert_has("[data-role=settings_search_tabs] [aria-selected=true]", text: "My settings")
+      |> click_link("[data-role=settings_search_tabs] a", "Instance settings")
+      |> assert_path("/settings/instance/search", query_params: %{q: "sort"})
+      |> assert_has("#settings_search_results", text: "Default sort")
+      |> assert_has("[data-role=settings_search_tabs] [aria-selected=true]",
+        text: "Instance settings"
+      )
+    end
+
+    test "a plain member gets the results and no tabs" do
+      account = fake_account!()
+
+      conn(user: fake_user!(account), account: account)
+      |> visit("/settings/user/search?q=sort")
+      |> assert_has("#settings_search_results", text: "Default sort")
+      |> refute_has("[data-role=settings_search_tabs]")
+    end
+  end
+
+  describe "Settings search, nav and rows" do
+    alias Bonfire.Common.ConfigSettingsRegistry
+    alias Bonfire.UI.Common.DeclaredSettingLive
+
+    @layout_keys [Bonfire.UI.Social.ThreadLive, :thread_mode]
+
+    # a term the search finds today in at least two categories that have a page of their own
+    setup do
+      term =
+        Enum.find(
+          ~w(default show size limit max media image layout feed post thread display order),
+          fn term ->
+            ConfigSettingsRegistry.search(term, :user)
+            |> Enum.filter(&Bonfire.UI.Me.SettingsViewLive.category?(&1.category))
+            |> Enum.map(& &1.category)
+            |> Enum.uniq()
+            |> length() > 1
+          end
+        )
+
+      assert term, "no candidate term is found in two categories today"
+
+      categories =
+        ConfigSettingsRegistry.search(term, :user)
+        |> Enum.filter(&Bonfire.UI.Me.SettingsViewLive.category?(&1.category))
+        |> Enum.map(& &1.category)
+        |> Enum.uniq()
+
+      account = fake_account!()
+      me = fake_user!(account)
+
+      {:ok,
+       term: term,
+       categories: categories,
+       me: me,
+       account: account,
+       conn: conn(user: me, account: account)}
+    end
+
+    test "the filter keeps the results of that category only", %{
+      term: term,
+      categories: [first, second | _]
+    } do
+      all = ConfigSettingsRegistry.search(term, :user)
+      assert Enum.any?(all, &(&1.category == second)), "control: both categories are found"
+      assert Enum.any?(all, &(&1.category == first))
+
+      narrowed = ConfigSettingsRegistry.within_category(all, first)
+      assert narrowed != []
+      assert Enum.all?(narrowed, &(first in Enum.map(&1.category_path, fn {slug, _} -> slug end)))
+      refute Enum.any?(narrowed, &(&1.category == second))
+    end
+
+    test "the nav is filtered by the results, and a page link narrows them", %{
+      conn: conn,
+      term: term,
+      categories: [first, second | _]
+    } do
+      conn
+      |> visit("/settings/user/search?q=#{term}")
+      |> assert_has("[data-role=settings_pages] button[data-in=#{first}]")
+      |> assert_has("[data-role=settings_pages] button[data-in=#{second}]")
+      |> refute_has("a[href='/settings/user/profile']")
+      |> refute_has("a[href='/settings/user/notifications']")
+      |> assert_has("[data-role=settings_search_other_pages]",
+        text: "Other settings pages aren't searched yet"
+      )
+      |> refute_has("[data-role=settings_search_show_all]")
+      |> assert_has("#settings_search_results a[href^='/settings/user/#{second}']")
+      |> click_button("[data-role=settings_pages] button[data-in=#{first}]", "")
+      # narrowing happens in the results, with no change of URL
+      |> assert_path("/settings/user/search", query_params: %{q: term})
+      |> assert_has("#settings_search [data-role=settings_search_show_all]")
+      |> refute_has("[data-role=settings_pages] [data-role=settings_search_show_all]")
+      # the nav is the same whatever is narrowed to
+      |> assert_has("[data-role=settings_pages] button[data-in=#{first}]")
+      |> assert_has("[data-role=settings_pages] button[data-in=#{second}]")
+      # what remains is the narrowed page's, as links or, being narrowed, as its rows
+      |> assert_has(
+        "#settings_search_results a[href^='/settings/user/#{first}'], [data-role=settings_search_group]"
+      )
+      |> refute_has("#settings_search_results a[href^='/settings/user/#{second}']")
+      |> click_button("#settings_search [data-role=settings_search_show_all]", "Show all")
+      |> assert_path("/settings/user/search", query_params: %{q: term})
+      |> refute_has("[data-role=settings_search_show_all]")
+      |> assert_has("#settings_search_results a[href^='/settings/user/#{second}']")
+    end
+
+    test "the nav is the full one when nothing is searched", %{conn: conn} do
+      conn
+      |> visit("/settings/user/discussions")
+      |> assert_has("a[href='/settings/user/profile']")
+      |> refute_has("[data-role=settings_search_other_pages]")
+    end
+
+    test "narrowed to one page, the row renders and saves from the results page", %{
+      conn: conn,
+      me: me
+    } do
+      row =
+        "form[data-scope='#{DeclaredSettingLive.dom_id(Bonfire.Common.Config.keys_tree(@layout_keys))}']"
+
+      # every result of this term is on the discussions page, so the results are narrowed to it without a click (a two-page term, which isn't, is the control in the nav test above)
+      session =
+        conn
+        |> visit("/settings/user/search?q=threaded")
+        |> assert_has("#settings_search_results", text: "Default layout")
+        |> assert_has(row)
+
+      session
+      |> within(row, &PhoenixTest.select(&1, "Default layout", option: "Flat"))
+
+      # read with the user as stored, not the struct made before the save
+      assert Bonfire.Common.Settings.get(@layout_keys, nil,
+               current_user: Bonfire.Me.Users.get_current(me.id)
+             ) == :flat
+    end
+
+    test "`:always` shows rows without `in`, grouped under the category names", %{
+      me: me,
+      account: account,
+      term: term
+    } do
+      me =
+        current_user(
+          Bonfire.Common.Settings.put([Bonfire.UI.Me.SettingsSearchLive, :show_forms], :always,
+            current_user: me
+          )
+        )
+
+      # a term found on two pages, which isn't narrowed on its own, so only `:always` shows its rows
+      conn(user: me, account: account)
+      |> visit("/settings/user/search?q=#{term}")
+      |> assert_has("[data-role=settings_search_group]")
+      |> refute_has("[data-role=settings_search_show_all]")
+    end
+
+    test "`:never` shows no row even narrowed", %{me: me, account: account} do
+      me =
+        current_user(
+          Bonfire.Common.Settings.put([Bonfire.UI.Me.SettingsSearchLive, :show_forms], :never,
+            current_user: me
+          )
+        )
+
+      row =
+        "form[data-scope='#{DeclaredSettingLive.dom_id(Bonfire.Common.Config.keys_tree(@layout_keys))}']"
+
+      conn(user: me, account: account)
+      |> visit("/settings/user/search?q=threaded")
+      |> click_button("[data-role=settings_pages] button[data-in=discussions]", "")
+      |> assert_has("#settings_search_results", text: "Default layout")
+      |> refute_has(row)
+    end
+  end
 end

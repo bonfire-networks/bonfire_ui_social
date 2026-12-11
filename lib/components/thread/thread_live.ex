@@ -5,7 +5,8 @@ defmodule Bonfire.UI.Social.ThreadLive do
   Settings.declare_settings_category(:discussions,
     name: l("Discussions"),
     description:
-      l("How discussions are laid out and sorted, and what shows above replies in feeds")
+      l("How discussions are laid out and sorted, and what shows above replies in feeds"),
+    parent: :content
   )
 
   # `set` only re-reads the thread the visitor can already see, applying the view options from a fixed list (unknown keys are ignored), so it is what pull-to-refresh sends
@@ -340,6 +341,7 @@ defmodule Bonfire.UI.Social.ThreadLive do
                 l(
                   "Select the default way to view discussions (can always change in the feed controls options)"
                 ),
+              keywords: [l("threaded"), l("flat"), l("conversation view")],
               scopes: [:user, :instance],
               type: {:enum, [:nested, :flat]},
               labels: %{nested: l("Nested threads"), flat: l("Flat")}
@@ -373,6 +375,7 @@ defmodule Bonfire.UI.Social.ThreadLive do
                l(
                  "Select the default sorting options for viewing discussions (can always change in the feed controls options)"
                ),
+             keywords: [l("order"), l("newest"), l("popular")],
              scopes: [:user, :instance],
              type:
                {:enum,
