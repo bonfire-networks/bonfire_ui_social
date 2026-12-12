@@ -45,7 +45,7 @@
           </div>
         </div>
         <StatelessComponent
-          module={maybe_component(Bonfire.UI.Social.Activity.DateAgoLive)}
+          module={maybe_component(Bonfire.UI.Common.DateTimeLive)}
           date_ago={@date_ago}
           activity_id={id(@activity)}
           object_id={id(@object)}

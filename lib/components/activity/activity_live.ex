@@ -2150,7 +2150,7 @@ defmodule Bonfire.UI.Social.ActivityLive do
       # this clause renders the object creator's byline for any verb, so date it by the object
       |> dated_by_object()
 
-  # a creator byline must not inherit the wrapping activity's id: `DateAgoLive` prefers `activity_id` and would date the post by when it was boosted/liked
+  # a creator byline must not inherit the wrapping activity's id: `DateTimeLive` prefers `activity_id` and would date the post by when it was boosted/liked
   defp dated_by_object(components) do
     Enum.map(components, fn
       {module, assigns} when is_map(assigns) -> {module, Map.put(assigns, :activity_id, nil)}

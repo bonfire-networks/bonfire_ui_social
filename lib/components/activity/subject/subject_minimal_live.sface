@@ -33,7 +33,7 @@
                 e(@object, :post_content, :name, nil) || l("Group")}
             </LinkLive>
             <span class="text-sm text-muted">
-              <Bonfire.UI.Social.Activity.DateAgoLive
+              <Bonfire.UI.Common.DateTimeLive
                 activity_id={@activity_id}
                 parent_id={deterministic_dom_id(__MODULE__, @activity_id, "request_time", @parent_id)}
               />
