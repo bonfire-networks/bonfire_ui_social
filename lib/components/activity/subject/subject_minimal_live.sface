@@ -95,7 +95,7 @@
             {#match %{media_type: "emoji"} = emoji}
               <LazyImage
                 parent_id={deterministic_dom_id(__MODULE__, id(emoji), "emoji", @parent_id)}
-                class="size-4.5"
+                class="size-4.5 object-contain"
                 media={emoji}
                 alt={e(emoji, :metadata, "shortcode", nil) <> " " <> e(emoji, :metadata, "label", nil)}
               />
@@ -249,7 +249,7 @@
               {#match %{media_type: "emoji"} = emoji}
                 <LazyImage
                   parent_id={deterministic_dom_id(__MODULE__, id(emoji), "emoji", @parent_id)}
-                  class="size-4.5"
+                  class="size-4.5 object-contain"
                   media={emoji}
                   alt={e(emoji, :metadata, "label", nil) || e(emoji, :metadata, "shortcode", nil)}
                 />
