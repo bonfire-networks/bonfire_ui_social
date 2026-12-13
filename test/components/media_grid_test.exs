@@ -19,15 +19,35 @@ defmodule Bonfire.UI.Social.MediaGridTest do
 
   defp tile(media), do: "[data-id=media_tile][data-media-id='#{media.id}']"
 
-  defp image(me, metadata) do
+  # an upload of the same bytes by the same user is the same file (see `Bonfire.Files.upload/4`), so each image a test needs apart from the others is a different file
+  @gif_file %{
+    path: Path.expand("../../../bonfire_files/test/fixtures/animation.gif", __DIR__),
+    filename: "animation.gif"
+  }
+
+  defp files do
+    [
+      Bonfire.Files.Simulation.icon_file(),
+      Bonfire.Files.Simulation.image_file(),
+      Bonfire.Files.Simulation.image_with_exif_file(),
+      @gif_file
+    ]
+  end
+
+  defp upload_image(me, metadata, file) do
     {:ok, media} =
       Bonfire.Files.upload(
         Bonfire.Files.ImageUploader,
         me,
-        Bonfire.Files.Simulation.icon_file(),
+        file,
         %{metadata: metadata}
       )
 
+    media
+  end
+
+  defp image(me, metadata, file \\ Bonfire.Files.Simulation.icon_file()) do
+    media = upload_image(me, metadata, file)
     Fake.post_with_media(me, media, "a post")
     media
   end
@@ -37,7 +57,7 @@ defmodule Bonfire.UI.Social.MediaGridTest do
     Fake.post_with_media(me, shared, "first")
     newest = Fake.post_with_media(me, shared, "second")
 
-    once = Fake.upload_media(:images, me, "once")
+    once = upload_image(me, %{label: "once"}, Bonfire.Files.Simulation.image_file())
     only = Fake.post_with_media(me, once, "third")
 
     conn
@@ -55,7 +75,10 @@ defmodule Bonfire.UI.Social.MediaGridTest do
   test "a tile shows its media as a post does, so it can be viewed bigger, with its alt button marked when it has no alt text, one per row rather than in a grid",
        %{conn: conn, me: me} do
     no_alt = image(me, %{label: "no alt"})
-    with_alt = image(me, %{label: "with alt", alt: "a red square"})
+
+    with_alt =
+      image(me, %{label: "with alt", alt: "a red square"}, Bonfire.Files.Simulation.image_file())
+
     audio = Fake.upload_media(:audio, me, "a recording")
     Fake.post_with_media(me, audio, "a recording")
 
@@ -84,10 +107,11 @@ defmodule Bonfire.UI.Social.MediaGridTest do
     conn: conn,
     me: me
   } do
-    labelled = image(me, %{label: "A label"})
-    described = image(me, %{description: "Only a description"})
-    alt_only = image(me, %{alt: "Only an alt"})
-    bare = image(me, %{})
+    [file1, file2, file3, file4] = files()
+    labelled = image(me, %{label: "A label"}, file1)
+    described = image(me, %{description: "Only a description"}, file2)
+    alt_only = image(me, %{alt: "Only an alt"}, file3)
+    bare = image(me, %{}, file4)
 
     conn
     |> visit("/media")
