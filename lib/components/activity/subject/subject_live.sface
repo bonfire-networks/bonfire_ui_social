@@ -89,7 +89,7 @@
       <span class="text-muted shrink-0" aria-hidden="true">·</span>
 
       <Bonfire.UI.Social.Activity.LinkToActivityLive permalink={@permalink}>
-        <Bonfire.UI.Social.Activity.DateAgoLive
+        <Bonfire.UI.Common.DateTimeLive
           date_ago={@date_ago}
           activity_id={@activity_id}
           object_id={@object_id}

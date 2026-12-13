@@ -9,7 +9,7 @@
       data-role="no_subject"
       class="subject_timestamp text-sm font-normal no-underline truncate ellipsis text-muted"
     >
-      <Bonfire.UI.Social.Activity.DateAgoLive
+      <Bonfire.UI.Common.DateTimeLive
         date_ago={@date_ago}
         activity_id={@activity_id}
         object_id={@object_id}

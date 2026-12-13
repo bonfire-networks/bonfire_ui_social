@@ -56,6 +56,10 @@
             <time datetime={start.iso} class="text-sm text-base-content leading-snug">
               {format_range(start, event_end_time(@json))}
             </time>
+            <span
+              :if={Bonfire.Common.DatesTimes.zone_label(start, event_end_time(@json))}
+              class="text-sm text-subtle leading-snug"
+            >{Bonfire.Common.DatesTimes.zone_label(start, event_end_time(@json))}</span>
           </div>
       {/case}
 

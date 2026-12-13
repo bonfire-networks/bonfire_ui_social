@@ -438,7 +438,7 @@
 >
   {#for m <- @link_to_origin_list}
     <a
-      href={Bonfire.Common.Media.media_url(m)}
+      href={Bonfire.Files.RemoteMedia.pending_link_url(m)}
       target="_blank"
       rel="noopener noreferrer"
       data-role="open_original"
