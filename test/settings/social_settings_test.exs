@@ -354,7 +354,7 @@ defmodule Bonfire.UI.Social.SettingsTest do
       |> within(row, &PhoenixTest.select(&1, "Date format", option: "Short"))
 
       alice = Bonfire.Common.Repo.maybe_preload(alice, :settings, force: true)
-      assert Bonfire.UI.Social.Activity.DateAgoLive.date_format(alice) == :short
+      assert Bonfire.UI.Common.DateTimeLive.date_format(alice) == :short
     end
 
     test "a member's feed time limit is the window of their feeds, not of others" do
