@@ -317,6 +317,83 @@ defmodule Bonfire.UI.Social.SettingsTest do
       |> assert_has("[data-role=generated_settings]", text: "Typeface")
     end
 
+    test "the Appearance page has the theme picker, wording, language and date format rows" do
+      account = fake_account!()
+      alice = fake_user!(account)
+
+      conn(user: alice, account: account)
+      |> visit("/settings/user/appearance")
+      |> assert_has("[data-role=generated_settings] #theme-settings-user-follow-button")
+      |> assert_has("[data-role=generated_settings] form[data-scope=set_wording_trending_tags]")
+      |> assert_has("[data-role=generated_settings]", text: "Preferred language")
+      |> assert_has("[data-role=generated_settings]", text: "Other languages I understand")
+      |> assert_has("[data-role=generated_settings]", text: "Date format")
+    end
+
+    test "Behaviours links to the Appearance page instead of showing the theme, wording, language and date format" do
+      account = fake_account!()
+      alice = fake_user!(account)
+
+      conn(user: alice, account: account)
+      |> visit("/settings/user/preferences/behaviours")
+      |> assert_has("a[href='/settings/user/appearance']", text: "Appearance settings")
+      |> refute_has("#theme-settings-user-follow-button")
+      |> refute_has("form[data-scope=set_wording_trending_tags]")
+      |> refute_has("form[data-scope=set_language]")
+      |> refute_has("form[data-scope=set_date_format]")
+    end
+
+    test "a member's date format is stored as the format it names, which their dates use" do
+      account = fake_account!()
+      alice = fake_user!(account)
+      keys = Config.keys_tree([:ui, :date_time_format])
+      row = "form[data-scope=#{Bonfire.UI.Common.DeclaredSettingLive.dom_id(keys)}]"
+
+      conn(user: alice, account: account)
+      |> visit("/settings/user/appearance")
+      |> within(row, &PhoenixTest.select(&1, "Date format", option: "Short"))
+
+      alice = Bonfire.Common.Repo.maybe_preload(alice, :settings, force: true)
+      assert Bonfire.UI.Social.Activity.DateAgoLive.date_format(alice) == :short
+    end
+
+    test "a member's feed time limit is the window of their feeds, not of others" do
+      account = fake_account!()
+      alice = fake_user!(account)
+      bob = fake_user!(fake_account!())
+
+      conn(user: alice, account: account)
+      |> visit("/settings/user/discussions")
+      |> within("[data-role=generated_settings]", fn c ->
+        PhoenixTest.select(c, "Feed time limit", option: "Week")
+      end)
+
+      alice = Bonfire.Common.Repo.maybe_preload(alice, :settings, force: true)
+      assert Bonfire.Social.FeedLoader.default_time_limit(current_user: alice) == 7
+      assert Bonfire.Social.FeedLoader.default_time_limit(current_user: bob) == 30
+    end
+
+    test "a member sets how many reply levels load at a time, at least one" do
+      account = fake_account!()
+      alice = fake_user!(account)
+      keys = Config.keys_tree(:thread_default_max_depth)
+      row = "form[data-scope=#{Bonfire.UI.Common.DeclaredSettingLive.dom_id(keys)}]"
+
+      conn(user: alice, account: account)
+      |> visit("/settings/user/discussions")
+      |> within(row, &fill_in(&1, "Reply levels", with: "5", exact: false))
+
+      alice = Bonfire.Common.Repo.maybe_preload(alice, :settings, force: true)
+      assert Bonfire.Common.Settings.get(:thread_default_max_depth, 3, current_user: alice) == 5
+
+      conn(user: alice, account: account)
+      |> visit("/settings/user/discussions")
+      |> within(row, &fill_in(&1, "Reply levels", with: "0", exact: false))
+
+      alice = Bonfire.Common.Repo.maybe_preload(alice, :settings, force: true)
+      assert Bonfire.Common.Settings.get(:thread_default_max_depth, 3, current_user: alice) == 5
+    end
+
     test "an unset Icon style shows that it follows the interface preset" do
       account = fake_account!()
       alice = fake_user!(account)
@@ -467,9 +544,33 @@ defmodule Bonfire.UI.Social.SettingsTest do
           |> update_in([:declared, :exact, keys], &Keyword.put(&1, :access, access))
         end)
         |> Map.update(:category_access, %{}, &Map.put(&1, :discussions, category_access))
+        |> Map.update(:search_docs, %{}, &plant_search_verbs(&1, access_by_keys))
+        # a new stamp, or the search keeps the index it translated from the unplanted documents
+        |> Map.put(:stamp, System.unique_integer([:positive]))
 
       :persistent_term.put(Bonfire.Common.ConfigSettingsRegistry, planted)
       on_exit(fn -> :persistent_term.put(Bonfire.Common.ConfigSettingsRegistry, original) end)
+    end
+
+    # the search keeps an instance result by the verbs its document got when the registry was built (`edit:` then `read:`), so they're planted too, and the Discussions category's document gets them all
+    defp plant_search_verbs(search_docs, access_by_keys) do
+      verbs_by_keys =
+        Map.new(access_by_keys, fn {keys, access} ->
+          {Config.keys_tree(keys), Keyword.values(access)}
+        end)
+
+      Map.update(search_docs, :instance, [], fn docs ->
+        Enum.map(docs, fn
+          %{kind: :setting, keys: keys} = doc when is_map_key(verbs_by_keys, keys) ->
+            %{doc | verbs: verbs_by_keys[keys]}
+
+          %{kind: :category, category: :discussions} = doc ->
+            %{doc | verbs: Enum.uniq(doc.verbs ++ Enum.concat(Map.values(verbs_by_keys)))}
+
+          doc ->
+            doc
+        end)
+      end)
     end
 
     defp plant_discussions_mediate_access,
@@ -936,6 +1037,47 @@ defmodule Bonfire.UI.Social.SettingsTest do
       |> click_button("[data-role=settings_pages] button[data-in=discussions]", "")
       |> assert_has("#settings_search_results", text: "Default layout")
       |> refute_has(row)
+    end
+
+    test "at instance scope, a role finds a setting whose `read:` verb it holds", %{
+      account: account
+    } do
+      mediator = Bonfire.Me.Fake.instance_role!(fake_user!(account), :mediate)
+
+      # control: with no `access:` the layout needs `:configure`, so the role doesn't find it
+      conn(user: mediator, account: account)
+      |> visit("/settings/instance/search?q=threaded")
+      |> refute_has("#settings_search_results", text: "Default layout")
+
+      plant_discussions_access(%{@layout_keys => [edit: :configure, read: :mediate]},
+        edit: [:configure],
+        read: [:configure, :mediate]
+      )
+
+      conn(user: mediator, account: account)
+      |> visit("/settings/instance/search?q=threaded")
+      |> assert_has("#settings_search_results", text: "Default layout")
+    end
+
+    test "at instance scope, a row the role may only read renders with no control", %{
+      account: account
+    } do
+      plant_discussions_access(
+        %{@max_depth => [edit: :mediate], @layout_keys => [edit: :configure, read: :mediate]},
+        edit: [:configure, :mediate],
+        read: [:configure, :mediate]
+      )
+
+      mediator = Bonfire.Me.Fake.instance_role!(fake_user!(account), :mediate)
+
+      row =
+        "form[data-scope='#{DeclaredSettingLive.dom_id(Bonfire.Common.Config.keys_tree(@layout_keys))}']"
+
+      # every result of this term is on the discussions page, so the rows show without a click
+      conn(user: mediator, account: account)
+      |> visit("/settings/instance/search?q=threaded")
+      |> assert_has(row, text: "Default layout")
+      |> refute_has("#{row} select")
     end
   end
 end

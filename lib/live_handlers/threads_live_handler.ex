@@ -52,10 +52,18 @@ defmodule Bonfire.Social.Threads.LiveHandler do
     current_user = current_user(assigns)
 
     load_more_replies_step =
-      Settings.get(:thread_default_max_depth, 3,
-        current_user: current_user,
-        description: l("Reply levels"),
-        description: l("How many levels of replies to load/display at a time")
+      Settings.declare_and_get(
+        [
+          category: :discussions,
+          name: l("Reply levels"),
+          description: l("How many levels of replies to load/display at a time"),
+          scopes: [:user, :instance],
+          type: :integer,
+          min: 1
+        ],
+        :thread_default_max_depth,
+        3,
+        current_user: current_user
       )
 
     load_depth = level + load_more_replies_step
