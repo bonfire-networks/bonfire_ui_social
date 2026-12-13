@@ -1,3 +1,36 @@
+# Disk under another root, so a file moved to it keeps its id (as `Bonfire.Files.MoveTestStorage`, which only the files extension's own test build has)
+defmodule Bonfire.UI.Social.InlineMoveTestStorage do
+  @behaviour Entrepot.Storage
+  alias Entrepot.Storages.Disk
+
+  @root "tmp/inline_move_test_storage"
+
+  def root, do: @root
+
+  defp opts(opts), do: Keyword.put(opts, :root_dir, @root)
+
+  @impl true
+  def put(upload, opts \\ []), do: Disk.put(upload, opts(opts))
+
+  @impl true
+  def delete(id, opts \\ []), do: Disk.delete(id, opts(opts))
+
+  @impl true
+  def exists?(id, opts \\ []), do: Disk.exists?(id, opts(opts))
+
+  @impl true
+  def stream(id, opts \\ []), do: Disk.stream(id, opts(opts))
+
+  @impl true
+  def read(id, opts \\ []), do: Disk.read(id, opts(opts))
+
+  @impl true
+  def url(id, opts \\ []), do: Disk.url(id, opts(opts))
+
+  @impl true
+  def path(id, opts \\ []), do: Disk.path(id, opts(opts))
+end
+
 defmodule Bonfire.UI.Social.ArticleMediaRegressionTest do
   @moduledoc """
   Regression tests for media attached to Articles not being displayed.
@@ -371,6 +404,59 @@ defmodule Bonfire.UI.Social.ArticleMediaRegressionTest do
 
       # in the body, an image shows at its own size at most (Q7): its wrapper keeps it from being stretched to the column, which the attachment list does
       assert body_html =~ ~r/data-role="inline_media"[^>]*>.*data-id="article_media"/s
+    end
+
+    # the body names the image by the `/files/redir/<storage>/<id>` URL it was written with: moving the file to another storage must not take it out of its place
+    test "an image placed in a post is still shown in place, once, after its file moves to another storage",
+         %{conn: conn, me: me} do
+      Process.put([:bonfire_files, :storage], :local)
+      on_exit(fn -> File.rm_rf!(Bonfire.UI.Social.InlineMoveTestStorage.root()) end)
+
+      inline = upload_image!(me)
+      body = "Intro\n\n![](#{Bonfire.Files.inline_url(inline)})\n\nmore"
+      article = publish_article_with_body!(me, body, [inline])
+      file = Path.basename(inline.path)
+
+      shown_in_place_once = fn ->
+        {body_html, page} = body_and_page(conn, "/post/#{id(article)}")
+
+        inline_html =
+          page
+          |> LazyHTML.from_document()
+          |> LazyHTML.query("[data-role=inline_media]")
+          |> LazyHTML.to_html()
+
+        assert body_html =~ ~r/Intro.*data-role="inline_media".*#{file}.*more/s
+        assert count(inline_html, file) > 0
+        assert count(page, file) == count(inline_html, file)
+      end
+
+      shown_in_place_once.()
+
+      # as the move to S3 an instance does: the instance's storage is switched first, and a URL names the instance's storage for any one that isn't `local` or `s3` (as this test's)
+      Process.put([:bonfire_files, :storage], :s3)
+
+      assert {:ok, moved} =
+               Files.move_to_storage(inline, Bonfire.UI.Social.InlineMoveTestStorage)
+
+      # the set-up moved it: the URL it would be placed by now names the other storage
+      refute Files.inline_url(moved) == Files.inline_url(inline)
+
+      shown_in_place_once.()
+    end
+
+    test "an image is placed by its own id in another storage's URL, not by an id that starts like it",
+         %{me: me} do
+      media = upload_image!(me)
+      id = media.file.id
+
+      assert Bonfire.Files.InlineMedia.inline_ids("![](/files/redir/s3/#{id})", [media]) ==
+               [id(media)]
+
+      for other <- ["#{id}x", "#{id}-2", "#{id}.bak"] do
+        assert Bonfire.Files.InlineMedia.inline_ids("![](/files/redir/s3/#{other})", [media]) ==
+                 []
+      end
     end
 
     test "control: without inline media, the article page lists its media as before", %{
