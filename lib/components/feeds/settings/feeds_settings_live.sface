@@ -125,8 +125,9 @@
             </div>
             <div class="flex shrink-0 items-center gap-1">
               <div class="w-9 [@media(pointer:coarse)]:w-11">
+                {!-- a feed that needs a signed-in viewer is offered too, as its links carry the user's token; was `:if={!preset[:current_user_required] and ...}` --}
                 <Bonfire.UI.Social.SubscribeFeedLive
-                  :if={!preset[:current_user_required] and
+                  :if={!preset[:exclude_from_subscribe] and
                     module_enabled?(Bonfire.UI.Social.SubscribeFeedLive, @__context__)}
                   feed_name={preset.id}
                   icon_button_class="btn btn-ghost btn-square size-9 min-h-9 p-0 text-muted"

@@ -28,11 +28,7 @@
   <summary><%= Text.text_only(e(@object, :post_content, :summary, nil)) %></summary>
 <% end %>
 
-  <content type="xhtml"><div xmlns="http://www.w3.org/1999/xhtml"><%= Text.maybe_markdown_to_html(activity_content(@object),
-   # remote content is stored in HTML, but local content may contain markdown and/or HTML
-    skip_markdown: @is_remote,
-    #  we want to sanitize rather than escape HTML in local content
-    sanitize: !@is_remote) %></div></content>
+  <content type="html"><%= escape activity_content(@object, @is_remote) %></content>
 
 <%= if href = get_href(e(@activity, :replied, :reply_to, nil)) do %>
   <thr:in-reply-to ref='<%= href %>' href='<%= href %>'/>

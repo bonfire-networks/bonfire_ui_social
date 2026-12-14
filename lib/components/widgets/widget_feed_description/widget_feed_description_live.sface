@@ -7,6 +7,14 @@
       <p :if={e(@preset, :description, nil)} class="mt-2 text-sm leading-relaxed text-muted">
         {e(@preset, :description, nil)}
       </p>
+      {!-- for guests, who have no socket: the dialog is in the page (`enable_fallback`) --}
+      <div :if={@subscribable?} class="mt-3">
+        <StatelessComponent
+          module={maybe_component(Bonfire.UI.Social.SubscribeFeedLive, @__context__)}
+          feed_name={@feed_name}
+          parent_id="feed-description-boxed"
+        />
+      </div>
     </section>
   </Bonfire.UI.Common.WidgetBlockLive>
 {#else}
@@ -56,6 +64,13 @@
         class={@row_class}
         icon_class="size-4.5"
       />
+      <div :if={@subscribable?} class={@row_class}>
+        <StatelessComponent
+          module={maybe_component(Bonfire.UI.Social.SubscribeFeedLive, @__context__)}
+          feed_name={@feed_name}
+          parent_id="feed-description"
+        />
+      </div>
       <LinkLive
         to={~p"/settings/user/feeds"}
         opts={[id: "feed-description-settings"]}

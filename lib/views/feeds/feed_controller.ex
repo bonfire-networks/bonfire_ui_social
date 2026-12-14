@@ -7,11 +7,38 @@ defmodule Bonfire.UI.Social.FeedController do
   alias Bonfire.UI.Social.FeedView
   alias Bonfire.Common.Config
 
+  # the feed's events as a calendar to subscribe to, made by `bonfire_gatherings`, so a 404 when that is missing or disabled. The viewer is the user the route's plug loaded, none for a guest
+  def feed(conn, %{"feed_name" => feed_name, "format" => "ics"} = params) do
+    opts =
+      build_feed_opts(params)
+      |> Keyword.put(:current_user, current_user(conn))
+
+    with calendar_feed when not is_nil(calendar_feed) <-
+           maybe_module(Bonfire.Gatherings.CalendarFeed),
+         {:ok, _preset} <- Feeds.feed_preset_if_permitted(feed_name, opts),
+         {:ok, ics} <-
+           calendar_feed.feed(
+             feed_name,
+             param_filters(feed_name, opts),
+             opts
+             |> Enums.maybe_put(:category, params["category"])
+             |> Enums.maybe_put(:tag, params["tag"])
+           ) do
+      conn
+      |> put_resp_content_type("text/calendar")
+      |> send_resp(200, ics)
+    else
+      e ->
+        debug(e, "no such calendar feed, or feed not permitted")
+        raise Bonfire.Fail, :not_found
+    end
+  end
+
   # Generic feed handler
   def feed(conn, %{"feed_name" => feed_name} = params) do
     format = params["format"] || get_format(conn)
 
-    with {:ok, feed_data} <- fetch_feed_data(feed_name, params) do
+    with {:ok, feed_data} <- fetch_feed_data(feed_name, params, conn) do
       render_feed(conn, format, feed_data)
     else
       e ->
@@ -26,10 +53,11 @@ defmodule Bonfire.UI.Social.FeedController do
   end
 
   # Private helper functions
-  defp fetch_feed_data(feed_name, params) do
-    # Build context based on available params
+  defp fetch_feed_data(feed_name, params, conn) do
+    # Build context based on available params; the viewer is the user the route's plug loaded (from a feed token or the session), none for a guest
     opts =
       build_feed_opts(params)
+      |> Keyword.put(:current_user, current_user(conn))
 
     # |> debug("oopts")
 
@@ -75,7 +103,7 @@ defmodule Bonfire.UI.Social.FeedController do
   defp load_feed(feed_name, opts) do
     if cursor = opts[:after] do
       try do
-        FeedLoader.feed(feed_name, param_filters(opts), opts)
+        FeedLoader.feed(feed_name, param_filters(feed_name, opts), opts)
       rescue
         e in ArgumentError ->
           warn(
@@ -86,7 +114,7 @@ defmodule Bonfire.UI.Social.FeedController do
           raise Bonfire.Fail, :bad_request
       end
     else
-      FeedLoader.feed(feed_name, param_filters(opts), opts)
+      FeedLoader.feed(feed_name, param_filters(feed_name, opts), opts)
     end
   end
 
@@ -102,14 +130,27 @@ defmodule Bonfire.UI.Social.FeedController do
   end
 
   # only what a URL is meant to filter by, rather than every request param ("param", "format", "feed_name"...) passed through as a filter. The tag and cursor go in `opts` instead
-  defp param_filters(opts) do
+  defp param_filters(feed_name, opts) do
     %{}
+    |> Map.merge(display_filters(feed_name, opts))
     # never applied: `:object_type` is not a `FeedFilters` field (`:object_types` is), so it was dropped. Setting `object_types` instead would start limiting these feeds to posts, which is a change to decide on rather than a fix
     # |> Map.put(:object_type, Bonfire.Data.Social.Post)
     |> maybe_add_by_filter(opts)
     # the sort the UI's feed links carry along with `after` (see `feed_path/3`), since the cursor only fits the sort it was made under. `FeedFilters` casts and checks the values
     |> Enums.maybe_put(:sort_by, opts[:sort_by])
     |> Enums.maybe_put(:sort_order, opts[:sort_order])
+  end
+
+  # the reader's display switches that change what the notifications feed holds (eg. grouping), from the same function the page asks, so a subscribed feed matches the page. The URL's own filters are merged after, so they win
+  defp display_filters(feed_name, opts) do
+    if to_string(feed_name) == "notifications" and not is_nil(opts[:current_user]) do
+      {filters, _assigns} =
+        Bonfire.UI.Social.NotificationPreferencesLive.display_overrides(opts)
+
+      filters
+    else
+      %{}
+    end
   end
 
   # any character, not only users, since a group page offers this feed too, and a username that resolved to nothing left the feed unscoped. Not boundary-checked, matching the `Users.by_username/1` it replaces: the feed itself is served to anyone, and it is `FeedLoader` that keeps each post to those allowed to read it
@@ -170,6 +211,7 @@ defmodule Bonfire.UI.Social.FeedController do
 
   defp normalize_format(format) when format in ["atom", :atom], do: "atom"
   defp normalize_format(format) when format in ["rss", :rss], do: "rss"
+  defp normalize_format(format) when format in ["ics", :ics], do: "ics"
   defp normalize_format(_), do: "atom"
 
   @doc "Feed redirect for other views who may want to redirect to the right feed format"
@@ -177,31 +219,57 @@ defmodule Bonfire.UI.Social.FeedController do
     redirect_to(conn_or_socket, feed_path(format, feed_name, params))
   end
 
-  def feed_path(format \\ "atom", feed_name \\ nil, params) do
-    format = normalize_format(format)
+  @doc """
+  The path of a feed in a format (`"atom"`, `"rss"` or `"ics"`; anything else is Atom), with the other `params` as its query.
+
+  With a `current_user` in `opts`, the query also carries a `token` that signs that user in on this feed's URL (`Bonfire.Me.Auth.URIAuthToken`, for the feed's name and its `param` or `username`), as feed readers and calendar apps send no cookie, so the URL gives them what the user may read. Without one, or when `bonfire_me` is not available, the URL is the guest's.
+
+  Limitations: a URL with a token is a credential, so it is for the user alone to keep (`URIAuthToken.rotate/2` ends it). Cost: one HMAC signature per call with a user, no query. For the same feed in several formats, use `feed_paths/4`, which signs once.
+  """
+  def feed_path(format \\ "atom", feed_name \\ nil, params, opts \\ []) do
+    [path] = feed_paths([format], feed_name, params, opts)
+    path
+  end
+
+  @doc "The paths of one feed in several formats, in the order given, as `feed_path/4` builds each: with a `current_user` in `opts`, they all carry the same token, so the viewer sees one credential, not one per format. Cost: one HMAC signature with a user, whatever the number of formats, no query."
+  def feed_paths(formats, feed_name, params, opts) do
     # || params["tag"]
     param =
       params["param"] ||
         params["username"]
-
-    path =
-      if param do
-        "/feed/#{feed_name || "local"}/#{param}/feed.#{format}"
-      else
-        "/feed/#{feed_name || "local"}/feed.#{format}"
-      end
 
     # Optionally add query string for extra params
     query =
       params
       # , "tag"
       |> Map.drop(["feed_name", "param", "username"])
+      |> Enums.maybe_put("token", feed_token(current_user(opts), feed_name, param))
       |> URI.encode_query()
 
-    if query == "" do
-      path
-    else
-      path <> "?" <> query
+    for format <- formats do
+      format = normalize_format(format)
+
+      path =
+        if param do
+          "/feed/#{feed_name || "local"}/#{param}/feed.#{format}"
+        else
+          "/feed/#{feed_name || "local"}/feed.#{format}"
+        end
+
+      if query == "" do
+        path
+      else
+        path <> "?" <> query
+      end
     end
   end
+
+  # the name and scope are those the route's plug reads: the feed's name (`local` for a route with none) and its `:param`
+  defp feed_token(nil, _feed_name, _param), do: nil
+
+  defp feed_token(user, feed_name, param),
+    do:
+      maybe_apply(Bonfire.Me.Auth.URIAuthToken, :sign, [user, feed_name || "local", param],
+        fallback_return: nil
+      )
 end

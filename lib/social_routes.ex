@@ -5,14 +5,18 @@ defmodule Bonfire.UI.Social.Routes do
     quote do
       # downloads anyone can get: controllers, which don't load the user, so the locale comes from the browser. Before the scope below, since `/discussion/markdown/:id` must come before `/discussion/:type/:id`, which would otherwise shadow it
       scope "/", Bonfire.UI.Social do
-        pipe_through(:browser_guest)
+        pipe_through([:browser_guest, :load_current_user_or_uri_token])
 
         # Atom/RSS feeds with optional param (username, tag, etc.)
         get "/feed/:feed_name/:param/feed.:format", FeedController, :feed
         get "/feed/:feed_name/feed.:format", FeedController, :feed
         get "/feed.:format", FeedController, :feed
+      end
 
-        # markdown download of any object with a post content (a Post, an Article, etc)
+      # markdown download of any object with a post content (a Post, an Article, etc), as the viewer may read it: so the user is loaded. Before `/discussion/:type/:id`, which would otherwise shadow the first
+      scope "/", Bonfire.UI.Social do
+        pipe_through([:browser_guest, :load_current_user_or_markdown_uri_token])
+
         get("/discussion/markdown/:id", MarkdownController, :download_markdown)
         get("/post/markdown/:id", MarkdownController, :download_markdown)
       end

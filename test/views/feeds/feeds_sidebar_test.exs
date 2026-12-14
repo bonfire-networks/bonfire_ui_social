@@ -296,4 +296,64 @@ defmodule Bonfire.UI.Social.FeedsSidebarTest do
     |> click_link("#sidebar-feeds-link", "Feeds")
     |> assert_path("/feed/my")
   end
+
+  describe "the feed's details offer Subscribe in external app" do
+    setup do
+      author = fake_user!()
+
+      {:ok, _} =
+        Bonfire.Posts.publish(
+          current_user: author,
+          boundary: "public",
+          post_attrs: %{post_content: %{html_body: "a local post to follow"}}
+        )
+
+      :ok
+    end
+
+    defp rss_href(html) do
+      html
+      |> Floki.parse_document!()
+      |> Floki.find("#feed-description a[type='application/rss+xml']")
+      |> Floki.attribute("href")
+      |> List.first()
+    end
+
+    test "in the header's details, with the signed-in user's token" do
+      session =
+        conn(user: fake_user!())
+        |> visit("/feed/local")
+        |> wait_async()
+        |> assert_has("header #header-feed-details_panel #feed-description",
+          text: "Subscribe in external app"
+        )
+        |> click_button(
+          "header #feed-description [data-role=open_modal]",
+          "Subscribe in external app"
+        )
+
+      rss_url =
+        Phoenix.LiveViewTest.render(session.view)
+        |> Floki.parse_document!()
+        |> Floki.find("a[type='application/rss+xml'][href*='/feed/local/']")
+        |> Floki.attribute("href")
+        |> List.first()
+
+      assert rss_url =~ "token="
+      assert conn() |> get(rss_url) |> response(200) =~ "a local post to follow"
+    end
+
+    # a guest has no LiveView socket: the sidebar widget holds the dialog in the page
+    test "in a guest's sidebar widget, with no token" do
+      html = conn() |> get("/feed/local") |> html_response(200)
+
+      assert html |> Floki.parse_document!() |> Floki.find("#feed-description") |> Floki.text() =~
+               "Subscribe in external app"
+
+      rss_url = rss_href(html)
+      assert rss_url
+      refute rss_url =~ "token="
+      assert conn() |> get(rss_url) |> response(200) =~ "a local post to follow"
+    end
+  end
 end

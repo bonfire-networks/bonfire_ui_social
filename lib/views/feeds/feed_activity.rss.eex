@@ -12,16 +12,12 @@
 
   <pubDate><%= pub_date(id(@activity)) %></pubDate>
   <updated><%= pub_date(id(@activity)) %></updated>
-  
+
   <ostatus:conversation ref="<%= activity_context(@activity) %>">
     <%= activity_context(@activity) %>
   </ostatus:conversation>
 
-  <description><%= Text.maybe_markdown_to_html(e(@object, :post_content, :summary, nil)) %> <%= escape Text.maybe_markdown_to_html(activity_content(@object),
-   # remote content is stored in HTML, but local content may contain markdown and/or HTML
-    skip_markdown: @is_remote,
-    #  we want to sanitize rather than escape HTML in local content
-    sanitize: !@is_remote) %></description>
+  <description><%= Text.maybe_markdown_to_html(e(@object, :post_content, :summary, nil)) %> <%= escape activity_content(@object, @is_remote) %></description>
 
 <%= if e(@activity, :local, false) do %>
   <link><%= e(@activity, :id, nil) %></link>
