@@ -90,7 +90,7 @@ defmodule Bonfire.UI.Social.ArticleMediaRegressionTest do
       media = upload_image!(me)
 
       # the media has no primary_image flag (user uploaded it without clicking Set as cover)
-      refute e(media, :metadata, "primary_image", nil)
+      refute media.primary_image
 
       {primary_image, components} =
         ActivityLive.do_primary_image_and_component_maybe_attachments(
@@ -200,16 +200,17 @@ defmodule Bonfire.UI.Social.ArticleMediaRegressionTest do
       end)
       |> wait_async()
 
-      # the uploaded media must have been saved with the cover flag
       [media] =
         repo().all(from(m in Bonfire.Files.Media, where: m.creator_id == ^id(me)))
 
-      assert e(media, :metadata, "primary_image", nil) in [true, "true"],
-             "'Set as cover' was clicked but primary_image flag was not saved in media metadata: #{inspect(media.metadata)}"
+      # the cover flag must have been saved on the link row of the object to the media
+      [%{id: object_id, primary_image: primary_image}] =
+        repo().all(from(f in Bonfire.Files, where: f.media_id == ^id(media)))
+
+      assert primary_image == true,
+             "'Set as cover' was clicked but primary_image flag was not saved on the media's link row"
 
       # and the created object must be an Article, not a plain Post
-      [%{id: object_id}] =
-        repo().all(from(f in Bonfire.Files, where: f.media_id == ^id(media)))
 
       object = Bonfire.Common.Needles.get!(object_id, skip_boundary_check: true)
 
