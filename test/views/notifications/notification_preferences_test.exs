@@ -122,8 +122,11 @@ defmodule Bonfire.UI.Social.NotificationPreferencesTest do
     # the one implementation, which also appears on the settings page: it owns the browser permission flow, so a second copy of these controls could only be a fake
     conn(user: user, account: user.account)
     |> visit("/notifications")
-    |> assert_has("#notification-push")
-    |> assert_has("#notification-push [phx-hook=PushSettingsHook]")
+    |> assert_has("#notification-push-setup")
+    |> assert_has("#notification-push-setup [phx-hook=PushSettingsHook]")
+    # the Set up button opens that box, so it must name it (and the id is not `notification-push`, which content blockers' lists hide with `!important`, leaving the opened box invisible)
+    |> assert_has("#notification-push-toggle[aria-controls=notification-push-setup]")
+    |> refute_has("#notification-push")
     |> refute_has("#notification-push-sample-device")
   end
 
