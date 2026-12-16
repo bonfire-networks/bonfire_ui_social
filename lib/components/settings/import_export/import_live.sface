@@ -3,36 +3,23 @@
       fallback_return: false
     )}
     {#match federating?}
-      {!-- <div class="flex items-center justify-between mb-4 mx-4">
-        <h2 class="type-heading">{l("Import Data")}</h2>
-      </div> --}
+      <Bonfire.UI.Common.SettingsGroupLive
+        id="import-file"
+        title={l("Import a file")}
+        description={cond do
+          @type == :blocks and @scope == :instance_wide ->
+            l(
+              "You can import a blocklist of users or instances you want to silence or ghost for all users of this instance."
+            )
 
-      <div class="p-4 mb-0 rounded-box bg-info/10">
-        <div class="flex">
-          <div class="flex-shrink-0">
-            <div iconify="ph:info-fill" class="size-5 text-info" aria-hidden="true" />
-          </div>
-          <div class="flex-1 ml-3 md:flex md:justify-between">
-            <div class="text-sm text-info">
-              {cond do
-                @type == :blocks and @scope == :instance_wide ->
-                  l(
-                    "You can import a blocklist of users or instances you want to silence or ghost for all users of this instance."
-                  )
+          @type == :blocks ->
+            l("You can import a blocklist of users or instances you want to silence or ghost.")
 
-                @type == :blocks ->
-                  l("You can import a blocklist of users or instances you want to silence or ghost.")
-
-                true ->
-                  l(
-                    "You can import your web of relationships from others compatible platforms, this is a key feature of the fediverse. You can import data that you have previously exported from another instance in CVS format."
-                  )
-              end}
-            </div>
-          </div>
-        </div>
-
-        <div :if={@type == :blocks} class="mt-3 text-sm prose">
+          true ->
+            l("A file you exported from this or another compatible platform.")
+        end}
+      >
+        <div :if={@type == :blocks} class="px-4 py-3 text-sm prose">
           {rich(
             l(
               "Here are a few sources to get started (you can download the CSV files from any of those to import here):"
@@ -48,215 +35,213 @@
               """
           )}
         </div>
-      </div>
 
-      {#if @scope != :instance_wide and @type != :blocks}
-        <form class="px-4 pt-4" data-scope="set_import" phx-change="Bonfire.Common.Settings:set">
+        <Form id="import_form" multipart submit="import" change="validate" opts={"phx-target": @myself}>
+          {!-- the form's own rows, so the group's dividers reach them --}
+          <div class="settings-group" x-data="{type: ''}">
+            <Bonfire.UI.Common.SettingsRowLive name={l("What it contains")}>
+              <div id="import_type" phx-update="ignore" x-on:change="type = $event.target.value">
+                <Select
+                  field={:type}
+                  prompt={l("Choose…")}
+                  class="select select-sm"
+                  opts={"aria-label": l("What it contains")}
+                  options={options_list(@scope, @type, federating?)}
+                />
+              </div>
+            </Bonfire.UI.Common.SettingsRowLive>
+            <Bonfire.UI.Common.SettingsRowLive name={l("File")}>
+              <div class="flex min-w-0 flex-col gap-1">
+                <Phoenix.Component.live_file_input
+                  upload={@uploads.file}
+                  class="file-input file-input-sm w-full"
+                  aria-label={l("File to import")}
+                />
+                {!-- a big archive takes a while to upload, so say how far along it is --}
+                <div :for={entry <- @uploads.file.entries} :if={!entry.done?} class="text-sm text-muted">
+                  <progress class="progress w-full" value={entry.progress} max="100" />
+                  {l("Uploading %{name}: %{progress}%", name: entry.client_name, progress: entry.progress)}
+                </div>
+                <div :if={@staging} class="text-sm text-muted">{l("Reading the archive…")}</div>
+              </div>
+            </Bonfire.UI.Common.SettingsRowLive>
+            {!-- an outbox's boosts are only brought in when asked for, since an archive from Mastodon has no separate list of them --}
+            <label
+              x-show="type == 'outbox'"
+              x-cloak
+              class="flex min-h-11 cursor-pointer items-center justify-between gap-4 px-4 py-2.5"
+            >
+              <span class="type-meta font-medium">{l("Also import boosts")}</span>
+              <input type="checkbox" name="include_boosts" value="true" class="checkbox checkbox-sm">
+            </label>
+          </div>
+        </Form>
+
+        {!-- a saved setting, with its own form; forms don't nest, so the import's button below names its form --}
+        <form
+          :if={@scope != :instance_wide and @type != :blocks}
+          id="import_fetch_replies_form"
+          class="px-4 py-3"
+          data-scope="set_import"
+          phx-change="Bonfire.Common.Settings:set"
+        >
           <Bonfire.UI.Common.SettingsToggleLive
-            name={l("Fetch replies on import")}
-            description={l("Automatically fetch replies to my imported posts.")}
+            id="import_fetch_replies"
+            name={l("Fetch replies")}
+            description={l("Also get the replies to the posts you import.")}
             keys={[Bonfire.Federate.ActivityPub.Import.OutboxOps, :fetch_threads_on_import]}
             scope={@scope}
             default_value={false}
           />
         </form>
-      {/if}
 
-      <Form multipart submit="import" change="validate" opts={"phx-target": @myself}>
-        <div class="p-4" x-data="{type: ''}">
-          <div class="grid grid-cols-2 mt-5 items-center gap-3">
-            <div
-              class="flex flex-col gap-1 flex-1"
-              id="import_type"
-              phx-update="ignore"
-              x-on:change="type = $event.target.value"
-            >
-              <h2 class="font-medium text-sm">{l("Import type")}</h2>
-              <Select field={:type} class="select" options={options_list(@scope, @type, federating?)} />
-            </div>
-
-            <div class="flex flex-col gap-1 flex-1">
-              <div class="font-medium text-sm">{l("Data")}</div>
-              {!-- <FileInput field="file" class="mt-4 file-input file-input-bordered w-full max-w-md" opts={"accepts": ".csv"} /> --}
-              <label for={@uploads.file.ref} class="w-full max-w-md">
-                <!-- <span>{l("Upload or drop")}</span> -->
-                <Phoenix.Component.live_file_input upload={@uploads.file} class="file-input" />
-              </label>
-              {!-- a big archive takes a while to upload, so say how far along it is --}
-              <div :for={entry <- @uploads.file.entries} :if={!entry.done?} class="text-sm text-muted">
-                <progress class="progress w-full max-w-md" value={entry.progress} max="100" />
-                {l("Uploading %{name}: %{progress}%", name: entry.client_name, progress: entry.progress)}
-              </div>
-              <div :if={@staging} class="text-sm text-muted">{l("Reading the archive…")}</div>
-            </div>
-          </div>
-
-          {!-- an outbox's boosts are only brought in when asked for, since an archive from Mastodon has no separate list of them --}
-          <label x-show="type == 'outbox'" x-cloak class="label cursor-pointer justify-start gap-3 mt-3">
-            <input type="checkbox" name="include_boosts" value="true" class="checkbox checkbox-sm">
-            <span class="label-text">{l("Also import boosts")}</span>
-          </label>
-
-          <button class="btn mt-3 w-full btn-primary">{l("Upload")}</button>
+        <div class="flex justify-end px-4 py-2.5">
+          <button type="submit" form="import_form" class="btn btn-sm btn-primary">{l("Import")}</button>
         </div>
-      </Form>
+      </Bonfire.UI.Common.SettingsGroupLive>
 
-      {!-- an uploaded archive, staged: pick what to bring in from what it holds --}
-      <form
+      <Bonfire.UI.Common.SettingsGroupLive
         :if={@staged}
-        id="archive_import_form"
-        class="p-4 flex flex-col gap-2"
-        phx-submit="import_archive"
-        phx-target={@myself}
+        id="import-archive"
+        title={l("What to import from this archive")}
       >
-        <h2 class="font-medium text-sm">{l("What to import from this archive")}</h2>
-        {#for item <- Bonfire.Common.Import.staged_items(@staged)}
-          <label class={"label justify-start gap-3", "opacity-50": !item.importable?}>
-            <input
-              type="checkbox"
-              name="keys[]"
-              value={to_string(item.key)}
-              checked={item.importable?}
-              disabled={!item.importable?}
-              class="checkbox checkbox-sm"
-            />
-            <span class="label-text">{item.label}{cond do
-                item[:detail] -> " (#{item.detail})"
-                item.importable? and item.count -> " (#{item.count})"
-                true -> ""
-              end}</span>
-            <span :if={item.reason} class="text-xs text-muted">{item.reason}</span>
-          </label>
-          {!-- how the item is imported, as its source offers it to this person (eg. an archive's boosts, a WordPress site's authors) --}
-          <label
-            :for={option <- Bonfire.Common.Import.offered_options(item, current_user(@__context__))}
-            :if={item.importable?}
-            class="label justify-start gap-3 ml-8"
-          >
-            <input
-              type="checkbox"
-              name="options[]"
-              value={to_string(option.key)}
-              checked={option.default}
-              class="checkbox checkbox-sm"
-            />
-            <span class="label-text">{option.label}</span>
-          </label>
-        {/for}
-
-        {!-- what importing will do, said before it starts (eg. what's left out, what's already imported) --}
-        <ul
-          :if={Bonfire.Common.Import.staged_summary(@staged) != []}
-          id="archive_import_summary"
-          class="text-sm flex flex-col gap-1 mt-2"
+        {!-- an uploaded archive, staged: pick what to bring in from what it holds --}
+        <form
+          id="archive_import_form"
+          class="flex flex-col gap-2 px-4 py-3"
+          phx-submit="import_archive"
+          phx-target={@myself}
         >
-          <li :for={line <- Bonfire.Common.Import.staged_summary(@staged)}><span class="font-medium">{line.key}</span>: {line.reason}</li>
-        </ul>
+          {#for item <- Bonfire.Common.Import.staged_items(@staged)}
+            <label class={"label justify-start gap-3", "opacity-50": !item.importable?}>
+              <input
+                type="checkbox"
+                name="keys[]"
+                value={to_string(item.key)}
+                checked={item.importable?}
+                disabled={!item.importable?}
+                class="checkbox checkbox-sm"
+              />
+              <span class="label-text">{item.label}{cond do
+                  item[:detail] -> " (#{item.detail})"
+                  item.importable? and item.count -> " (#{item.count})"
+                  true -> ""
+                end}</span>
+              <span :if={item.reason} class="text-xs text-muted">{item.reason}</span>
+            </label>
+            {!-- how the item is imported, as its source offers it to this person (eg. an archive's boosts, a WordPress site's authors) --}
+            <label
+              :for={option <- Bonfire.Common.Import.offered_options(item, current_user(@__context__))}
+              :if={item.importable?}
+              class="label justify-start gap-3 ml-8"
+            >
+              <input
+                type="checkbox"
+                name="options[]"
+                value={to_string(option.key)}
+                checked={option.default}
+                class="checkbox checkbox-sm"
+              />
+              <span class="label-text">{option.label}</span>
+            </label>
+          {/for}
 
-        <button class="btn mt-3 w-full btn-primary">{l("Import")}</button>
-      </form>
+          {!-- what importing will do, said before it starts (eg. what's left out, what's already imported) --}
+          <ul
+            :if={Bonfire.Common.Import.staged_summary(@staged) != []}
+            id="archive_import_summary"
+            class="text-sm flex flex-col gap-1 mt-2"
+          >
+            <li :for={line <- Bonfire.Common.Import.staged_summary(@staged)}><span class="font-medium">{line.key}</span>: {line.reason}</li>
+          </ul>
 
-      <div :if={@import_started} id="archive_import_started" class="p-4 text-sm">
+          <button class="btn btn-sm btn-primary self-end">{l("Import")}</button>
+        </form>
+      </Bonfire.UI.Common.SettingsGroupLive>
+
+      <div :if={@import_started} id="archive_import_started" class="p-4 text-sm" role="status">
         {l("Import started.")}
         <Bonfire.UI.Common.LinkLive to="/settings/user/import_status" class="link">{l("Follow its progress")}</Bonfire.UI.Common.LinkLive>
       </div>
 
-      <div
-        :if={@type != :blocks}
-        x-data="{open: false}"
-        class="m-4 mt-0 border border-divider rounded-box p-3 bg-base-200/50"
+      {!-- the instance's jobs show only to whoever may configure it (`BackgroundProcessingStatusLive`), not to all who can import --}
+      <Bonfire.UI.Common.SettingsGroupLive
+        :if={@scope != :instance_wide or Bonfire.Common.Settings.can_configure_instance?(@__context__)}
+        id="import-past"
+        title={l("Past imports")}
       >
-        {!-- {...pry()} --}
-        <div x-on:click="open = !open" class="flex items-start gap-4 justify-between cursor-pointer">
-          <div class="flex flex-col gap-1">
-            <div class="items-start flex gap-3">
-              <#Icon iconify="ph:swap-fill" class="size-7 text-primary" />
-              <div class="flex flex-col">
-                <div class="font-medium">{l("Move from a different profile")}</div>
-                <div class="text-sm font-normal text-muted">{l(
-                    "Move from another profile to this one (works across instances, and also with other fediverse tools like Mastodon or Akkoma)"
-                  )}</div>
-              </div>
-            </div>
-          </div>
-          <button type="button" x-cloak class="btn btn-square btn-sm btn-ghost" x-show="open">
-            <#Icon iconify="carbon:chevron-down" class="size-5 text-base-content" />
-          </button>
-          <button type="button" class="btn btn-square btn-sm btn-ghost" x-show="!open">
-            <#Icon iconify="carbon:chevron-up" class="size-5 text-base-content" />
-          </button>
-        </div>
+        <Bonfire.UI.Common.SettingsRowLive
+          name={l("Import status")}
+          description={l("How each import is going.")}
+        >
+          <Bonfire.UI.Common.LinkLive
+            to={if @scope == :instance_wide,
+              do: "/settings/instance/import_status",
+              else: "/settings/user/import_status"}
+            class="btn btn-sm btn-soft"
+          >{l("View")}</Bonfire.UI.Common.LinkLive>
+        </Bonfire.UI.Common.SettingsRowLive>
+      </Bonfire.UI.Common.SettingsGroupLive>
 
-        <div x-show="open" x-cloak x-collapse>
-          <div class="prose prose-sm mt-6" />
-          <div class="p-4 mt-4 mb-0 rounded-box bg-warning/10">
-            <div class="flex">
-              <div class="flex-shrink-0">
-                <#Icon solid="InformationCircle" class="size-5 text-warning" />
-              </div>
-              <div class="flex-1 ml-3 md:flex md:justify-between">
-                <div class="prose prose-sm text-warning max-w-full">
-                  {markdown(
-                    l(
-                      "If you want to move from another profile to this one (%{username}), here you can create an alias, which you must do *before* you can proceed with moving followers from the old account to this new one. This action by itself is harmless and reversible. After adding the alias here, you need to trigger the actual account migration from the old account.",
-                      username: Bonfire.Me.Characters.display_username(current_user(@__context__), true, true)
-                    )
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
-          <form inert={federating? == false} phx-submit="Bonfire.Social.Graph.Aliases:move_in">
-            <div class="form-control  mt-4 w-full">
-              <div class="text-base font-bold pb-2 border-b border-divider mb-4">{l("Existing aliases")}</div>
-              <ul>
-                <li :for={%{edge: %{object: %{profile: profile, character: %{id: _} = character}}} <-
-                  Bonfire.Social.Graph.Aliases.list_my_aliases(current_user(@__context__))
-                  |> e(:edges, [])
-                  |> debug("list_my_aliases")}>
-                  <StatelessComponent
-                    module={maybe_component(Bonfire.UI.Me.ProfileItemLive)}
-                    show_controls={[:follows_me]}
-                    character={character}
-                    profile={profile}
-                    avatar_class="size-10 rounded-full"
-                  />
-                </li>
-              </ul>
-            </div>
+      <Bonfire.UI.Common.SettingsGroupLive :if={@type != :blocks} id="import-move" title={l("Move")}>
+        <details
+          id="move-in-details"
+          :hook={"PersistDetails", from: Bonfire.UI.Common.Settings.Calm.AdvancedKnobsLive}
+          data-fold-on-save
+          class="group/drill"
+        >
+          <Bonfire.UI.Common.SettingsDrillSummaryLive name={l("Move from a different profile")} />
+          <div class="px-4 pb-4 pt-1">
+            <p class="text-sm text-muted">{l(
+                "Bring the followers of another profile to this one. It works across instances, and with other fediverse tools like Mastodon or Akkoma."
+              )}</p>
+            <ol class="mt-3 flex list-decimal flex-col gap-1 pl-5 text-sm text-base-content">
+              <li>{l("Add your old account below as an alias. This is harmless, and you can undo it.")}</li>
+              <li>{l("Then start the move from the old account, to %{username}.",
+                  username: Bonfire.Me.Characters.display_username(current_user(@__context__), true, true)
+                )}</li>
+            </ol>
 
-            <div class="mt-4 w-full">
-              <fieldset class="fieldset">
-                <legend class="fieldset-legend text-sm">{l("Name of your old account")}</legend>
-                <input name="actor" type="text" placeholder={l("Type here")} class="input w-full">
-                <p class="label text-sm">{markdown(l("Specify the *@username@domain.com* of the account you want to move from"))}</p>
-              </fieldset>
-              <button disabled={federating? == false || federating? == nil} class="w-full btn btn-primary mt-4">
-                {if federating? == false || federating? == nil,
-                  do: l("This feature is not available (because federation is turned off)"),
-                  else: l("Add alias")}</button>
-            </div>
-          </form>
-        </div>
-      </div>
+            {#case for %{edge: %{object: %{profile: _, character: %{id: _}} = object}} <-
+                  e(Bonfire.Social.Graph.Aliases.list_my_aliases(current_user(@__context__)), :edges, []),
+                do: object}
+              {#match []}
+              {#match profiles}
+                <h3 class="mt-4 type-meta font-medium">{l("Already added")}</h3>
+                <ul>
+                  <li :for={%{profile: profile, character: character} <- profiles} class="py-2">
+                    <StatelessComponent
+                      module={maybe_component(Bonfire.UI.Me.ProfileItemLive)}
+                      show_controls={[:follows_me]}
+                      character={character}
+                      profile={profile}
+                      avatar_class="size-10 rounded-full"
+                    />
+                  </li>
+                </ul>
+            {/case}
 
-      <div class="m-4">
-        <div class="p-4 mb-0 rounded-box bg-info/10">
-          <div class="flex items-center">
-            <div class="flex-shrink-0">
-              <div iconify="ph:info-fill" class="size-5 text-info" aria-hidden="true" />
-            </div>
-            <div class="flex-1 ml-3 md:flex items-center md:justify-between">
-              <div class="text-sm text-info">
-                {l("Already imported some data? You can check the status of each import.")}
+            <form
+              inert={federating? == false}
+              phx-submit="Bonfire.Social.Graph.Aliases:move_in"
+              class="mt-4 flex flex-col gap-2"
+            >
+              <label for="move_in_actor" class="type-meta font-medium">{l("Your old account")}</label>
+              <input
+                id="move_in_actor"
+                name="actor"
+                type="text"
+                placeholder="@username@domain.com"
+                class="input w-full"
+              />
+              <p :if={federating? in [false, nil]} class="text-sm text-muted">{l("This feature is not available (because federation is turned off)")}</p>
+              <div class="flex justify-end gap-2">
+                <Bonfire.UI.Common.SettingsDrillCancelLive drill="move-in-details" />
+                <button disabled={federating? in [false, nil]} class="btn btn-sm btn-primary">{l("Add alias")}</button>
               </div>
-              <Bonfire.UI.Common.LinkLive to="/settings/user/import_status" class="btn btn-sm ml-4">
-                <#Icon iconify="heroicons:clock" class="size-4 mr-2" />
-                {l("View Import Status")}
-              </Bonfire.UI.Common.LinkLive>
-            </div>
+            </form>
           </div>
-        </div>
-      </div>
+        </details>
+      </Bonfire.UI.Common.SettingsGroupLive>
   {/case}
 </div>

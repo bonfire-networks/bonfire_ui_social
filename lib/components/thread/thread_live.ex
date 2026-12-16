@@ -6,7 +6,16 @@ defmodule Bonfire.UI.Social.ThreadLive do
     name: l("Discussions"),
     description:
       l("How discussions are laid out and sorted, and what shows above replies in feeds"),
-    parent: :content
+    parent: :content,
+    order: 2
+  )
+
+  Settings.declare_settings_category(:discussions_feeds, name: l("In feeds"), parent: :discussions, order: 1)
+
+  Settings.declare_settings_category(:discussions_threads,
+    name: l("In threads"),
+    parent: :discussions,
+    order: 2
   )
 
   # `set` only re-reads the thread the visitor can already see, applying the view options from a fixed list (unknown keys are ignored), so it is what pull-to-refresh sends
@@ -335,7 +344,8 @@ defmodule Bonfire.UI.Social.ThreadLive do
         resolved =
           Settings.declare_and_get(
             [
-              category: :discussions,
+              category: :discussions_threads,
+              order: 1,
               name: l("Default layout"),
               description:
                 l(
@@ -366,10 +376,11 @@ defmodule Bonfire.UI.Social.ThreadLive do
      socket
      |> update(:sort_by, fn
        nil ->
-         # every option is offered, also without bonfire_ui_reactions (decision 2C, `team-docs/plans/settings-phase-2-generated-pages.md`)
+         # every option is offered, also without bonfire_ui_reactions
          Settings.declare_and_get(
            [
-             category: :discussions,
+             category: :discussions_threads,
+             order: 2,
              name: l("Default sort"),
              description:
                l(

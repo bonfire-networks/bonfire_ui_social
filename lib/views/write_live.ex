@@ -14,6 +14,7 @@ defmodule Bonfire.UI.Social.WriteLive do
      |> assign(
        page_title: l("Write something"),
        page: "write",
+       back: true,
        without_sidebar: true,
        without_secondary_widgets: true,
        smart_input_opts: [

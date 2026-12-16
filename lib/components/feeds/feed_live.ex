@@ -1,6 +1,24 @@
 defmodule Bonfire.UI.Social.FeedLive do
   use Bonfire.UI.Common.Web, :stateful_component
 
+  # a row of the Safety page; the feed reads it in `feed_live.sface`
+  Bonfire.Common.Settings.declare_key([:ui, :infinite_scroll],
+    category: :safety_wellbeing,
+    order: 4,
+    name: l("Infinite scrolling"),
+    description: l("How more activities load at the end of a feed."),
+    scopes: [:user, :instance],
+    type: {:enum, [:preload, true, false]},
+    widget: :radios,
+    default: :preload,
+    labels: %{
+      preload: l("Pre-load extra activities, but require clicking on 'Show more' to see them"),
+      true: l("Enable doom scrolling"),
+      false: l("Disable")
+    },
+    badge: [value: true, label: l("Dark Pattern")]
+  )
+
   # view state of the feed only
   @guest_allowed_events ~w(refresh show_fresh jump_to_top load_newer set_feed_order set_filter_overrides)
   use_if_enabled(Bonfire.UI.Common.Web.Native, :stateful_component)

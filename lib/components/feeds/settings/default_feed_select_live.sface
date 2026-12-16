@@ -1,5 +1,4 @@
 <Bonfire.UI.Common.SettingsSelectLive
-  stacked
   keys={[Bonfire.UI.Social.FeedLive, :default_feed]}
   id={@id}
   current_value={@default_feed}

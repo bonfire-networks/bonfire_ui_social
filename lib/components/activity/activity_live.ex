@@ -2564,7 +2564,8 @@ defmodule Bonfire.UI.Social.ActivityLive do
     reply_context_mode =
       Settings.declare_and_get(
         [
-          category: :discussions,
+          category: :discussions_feeds,
+          order: 2,
           name: l("Reply context in feeds"),
           description: l("Choose what to show above replies in your feed"),
           scopes: [:user, :instance],

@@ -54,7 +54,8 @@ defmodule Bonfire.Social.Threads.LiveHandler do
     load_more_replies_step =
       Settings.declare_and_get(
         [
-          category: :discussions,
+          category: :discussions_threads,
+          order: 3,
           name: l("Reply levels"),
           description: l("How many levels of replies to load/display at a time"),
           scopes: [:user, :instance],

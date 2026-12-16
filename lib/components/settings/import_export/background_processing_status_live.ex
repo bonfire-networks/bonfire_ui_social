@@ -1,6 +1,40 @@
 defmodule Bonfire.UI.Social.BackgroundProcessingStatusLive do
   use Bonfire.UI.Common.Web, :stateful_component
 
+  Bonfire.Common.Settings.declare_settings_category(:data_import_status,
+    name: l("Import status"),
+    parent: :your_data,
+    link: "/settings/user/import_status",
+    scopes: [:user],
+    order: 3
+  )
+
+  Bonfire.Common.Settings.declare_settings_category(:advanced_import_status,
+    name: l("Import status"),
+    parent: :advanced,
+    link: "/settings/instance/import_status",
+    scopes: [:instance],
+    order: 2
+  )
+
+  Bonfire.Common.Settings.declare_settings_category(:advanced_federation_status,
+    name: l("Federation status"),
+    parent: :advanced,
+    link: "/settings/user/federation_status",
+    scopes: [:user],
+    order: 1,
+    if: {Bonfire.UI.Me.SettingsNavConditions, :federating_user?}
+  )
+
+  Bonfire.Common.Settings.declare_settings_category(:federation_status_instance,
+    name: l("Federation status"),
+    parent: :federation,
+    link: "/settings/instance/federation_status",
+    scopes: [:instance],
+    order: 1,
+    if: {Bonfire.UI.Me.SettingsNavConditions, :federating?}
+  )
+
   prop selected_tab, :string, default: nil
   prop filters, :map, default: %{}
   prop per_page, :integer, default: 20

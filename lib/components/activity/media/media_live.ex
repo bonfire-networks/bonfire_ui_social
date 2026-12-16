@@ -1,6 +1,17 @@
 defmodule Bonfire.UI.Social.Activity.MediaLive do
   use Bonfire.UI.Common.Web, :stateless_component
 
+  # a row of the Safety page; read in `media_live.sface`
+  Bonfire.Common.Settings.declare_key([Bonfire.UI.Social.Activity.MediaLive, :hide],
+    category: :safety_wellbeing,
+    order: 2,
+    name: l("Hide media"),
+    description: l("Blur all media in feeds and discussions (and click to reveal)"),
+    scopes: [:user, :instance],
+    type: :boolean,
+    default: false
+  )
+
   alias Bonfire.Files
 
   prop media, :any, default: nil
@@ -133,7 +144,8 @@ defmodule Bonfire.UI.Social.Activity.MediaLive do
           case assigns[:viewing_main_object] &&
                  Settings.declare_and_get(
                    [
-                     category: :appearance,
+                     category: :appearance_media,
+                     order: 1,
                      name: l("Autoplay media attachments"),
                      description: l("Choose when to autoplay video or audio attachments"),
                      scopes: [:user, :instance],

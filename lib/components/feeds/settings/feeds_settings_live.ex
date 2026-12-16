@@ -1,12 +1,29 @@
 defmodule Bonfire.UI.Social.FeedsSettingsLive do
   use Bonfire.UI.Common.Web, :stateless_component
 
+  Bonfire.Common.Settings.declare_settings_category(:content_feeds,
+    name: l("Feeds"),
+    parent: :content,
+    link: "/settings/user/feeds",
+    scopes: [:user],
+    order: 1
+  )
+
+  Bonfire.Common.Settings.declare_settings_category(:content_feed_defaults,
+    name: l("Feed defaults"),
+    parent: :content,
+    link: "/settings/instance/feeds",
+    scopes: [:instance],
+    order: 1
+  )
+
   alias Bonfire.UI.Social.FeedNavigation
 
   Settings.declare_settings_category(:interface,
     name: l("Interface"),
     description: l("Instance-wide defaults for navigation and lists."),
-    parent: :look
+    parent: :look,
+    order: 5
   )
 
   # read in this component's template and in the feed widgets' (`widget_feeds_live.sface`, `widget_feed_description_live.sface`), so declared here rather than at a read
@@ -21,7 +38,8 @@ defmodule Bonfire.UI.Social.FeedsSettingsLive do
   )
 
   prop scope, :atom, default: nil
-  data presets, :list, default: []
+  data pinned, :list, default: []
+  data unpinned, :list, default: []
   data available, :list, default: []
 
   @doc "Renders feed defaults and permitted built-in and custom preset settings."
@@ -33,18 +51,15 @@ defmodule Bonfire.UI.Social.FeedsSettingsLive do
       # loaded once, for the default feed select and the list of pins
       available = FeedNavigation.list_presets(current_user: current_user(assigns))
 
-      presets =
+      {pinned, unpinned} =
         available
-        |> Enum.map(fn {id, preset} ->
-          Map.put(preset, :id, id)
-        end)
-        |> Enum.sort_by(fn preset ->
-          preset[:exclude_from_nav] != false
-        end)
+        |> Enum.map(fn {id, preset} -> Map.put(preset, :id, id) end)
+        |> Enum.split_with(&(&1[:exclude_from_nav] == false))
 
       assigns
       |> assign(
-        presets: presets,
+        pinned: pinned,
+        unpinned: unpinned,
         available: available,
         default_feed_form: Phoenix.Component.to_form(%{})
       )

@@ -141,7 +141,8 @@ defmodule Bonfire.UI.Social.ThreadBranchLive do
     max_depth =
       Settings.declare_and_get(
         [
-          category: :discussions,
+          category: :discussions_threads,
+          order: 4,
           name: l("Max nesting depth"),
           description:
             l(

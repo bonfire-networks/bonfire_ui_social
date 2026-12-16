@@ -1,6 +1,31 @@
 defmodule Bonfire.UI.Social.ImportLive do
   use Bonfire.UI.Common.Web, :stateful_component
 
+  Bonfire.Common.Settings.declare_settings_category(:data_import,
+    name: l("Import"),
+    parent: :your_data,
+    link: "/settings/user/import",
+    scopes: [:user],
+    order: 2
+  )
+
+  Bonfire.Common.Settings.declare_settings_category(:privacy_blocks_import,
+    name: l("Import block lists"),
+    parent: :privacy_safety,
+    link: "/settings/user/blocks_import",
+    scopes: [:user],
+    order: 7
+  )
+
+  Bonfire.Common.Settings.declare_settings_category(:privacy_instance_blocks_import,
+    name: l("Import block lists"),
+    parent: :privacy_safety,
+    link: "/settings/instance/blocks_import",
+    scopes: [:instance],
+    order: 7,
+    access: [edit: :block, read: :mediate]
+  )
+
   Settings.declare_instance_tab(:blocks_import, access: [edit: :block, read: :mediate])
 
   prop selected_tab, :any
@@ -233,7 +258,6 @@ defmodule Bonfire.UI.Social.ImportLive do
 
   def options_list(:instance_wide, :blocks, _),
     do: %{
-      "" => nil,
       l("List of profiles/instances to ghost instance-wide (CSV)") => :ghosts,
       l("List of profiles/instances to silence instance-wide (CSV)") => :silences,
       l("List of profiles/instances to block instance-wide (CSV)") => :blocks
@@ -241,7 +265,6 @@ defmodule Bonfire.UI.Social.ImportLive do
 
   def options_list(_, type, federating?) when type == :blocks or federating? == false,
     do: %{
-      "" => nil,
       l("List of profiles/instances to ghost (CSV)") => :ghosts,
       l("List of profiles/instances to silence (CSV)") => :silences,
       l("List of profiles/instances to block (CSV)") => :blocks
@@ -252,7 +275,6 @@ defmodule Bonfire.UI.Social.ImportLive do
       Map.merge(
         archive_source_options(),
         %{
-          "" => nil,
           l("List of profiles to follow (CSV)") => :following,
           l("Posts/creations in outbox (JSON)") => :outbox,
           l("List of bookmarks (CSV)") => :bookmarks,
