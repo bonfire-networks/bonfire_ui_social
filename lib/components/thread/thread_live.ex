@@ -10,7 +10,11 @@ defmodule Bonfire.UI.Social.ThreadLive do
     order: 2
   )
 
-  Settings.declare_settings_category(:discussions_feeds, name: l("In feeds"), parent: :discussions, order: 1)
+  Settings.declare_settings_category(:discussions_feeds,
+    name: l("In feeds"),
+    parent: :discussions,
+    order: 1
+  )
 
   Settings.declare_settings_category(:discussions_threads,
     name: l("In threads"),

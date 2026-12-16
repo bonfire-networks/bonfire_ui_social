@@ -13,7 +13,7 @@
       />
     </.form>
 
-      {!-- Disabled until default-sort behavior has sufficient coverage.
+    {!-- Disabled until default-sort behavior has sufficient coverage.
       <.form for={@default_feed_form} id="default-sort-form" data-scope="reactions_sort" class="p-5" phx-change="Bonfire.Common.Settings:set">
         <Bonfire.UI.Common.SettingsSelectLive
           stacked
