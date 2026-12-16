@@ -34,7 +34,7 @@
           :if={is_nil(@cw_label) and name != @thread_title and
             @showing_within not in [:smart_input, :pinned]}
           data-role="name"
-          class="translatable text-sm my-1 mt-2"
+          class="translatable type-heading text-balance wrap-break-word my-1 mt-2"
         >
           {rich(name)}
         </div>
@@ -68,7 +68,7 @@
                 <div
                   :if={e(post_content(@object), :name, nil)}
                   data-role="name"
-                  class="translatable text-sm my-1 mt-2"
+                  class="translatable type-heading text-balance wrap-break-word my-1 mt-2"
                 >
                   {rich(e(post_content(@object), :name, nil))}
                 </div>

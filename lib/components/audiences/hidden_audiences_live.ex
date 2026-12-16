@@ -8,7 +8,7 @@ defmodule Bonfire.UI.Social.HiddenAudiencesLive do
 
   # a row of the Safety page; per person, so not at instance scope
   Bonfire.Common.Settings.declare_key([:notifications, :audience],
-    category: :safety_federation,
+    category: :safety_discovery,
     order: 4,
     name: l("Hide notifications and messages from"),
     scopes: [:user],
