@@ -1,0 +1,48 @@
+<li
+  id={"feed-preset-#{@preset.id}"}
+  data-item={@preset.id}
+  data-sortable-item={if @pinned, do: true}
+  class="flex items-center gap-4 px-4 py-2"
+>
+  <div class="min-w-0 flex-1">
+    <h3 class="type-meta font-medium break-words">{FeedNavigation.get_name(@preset, @preset.id)}</h3>
+    <p :if={@preset[:description]} class="text-sm text-muted break-words">{@preset[:description]}</p>
+  </div>
+  <div class="flex shrink-0 items-center gap-1">
+    <Bonfire.UI.Social.SubscribeFeedLive
+      :if={!@preset[:current_user_required] and
+        module_enabled?(Bonfire.UI.Social.SubscribeFeedLive, @__context__)}
+      feed_name={@preset.id}
+      icon_button_class="btn btn-ghost btn-square btn-sm text-muted [@media(pointer:coarse)]:size-11"
+      icon_class="size-4 shrink-0"
+      as_icon
+    />
+    <button
+      :if={!@preset[:built_in]}
+      id={"delete-feed-preset-#{@preset.id}"}
+      type="button"
+      phx-click="Bonfire.Social.Feeds:preset_delete"
+      phx-value-id={@preset.id}
+      class="btn btn-ghost btn-square btn-sm text-error [@media(pointer:coarse)]:size-11"
+    >
+      <#Icon iconify="ph:trash" class="size-4 shrink-0" />
+      <span class="sr-only">{l("Delete")}</span>
+    </button>
+    <span
+      :if={@pinned}
+      data-sortable-handler
+      data-tip={l("Drag to reorder")}
+      aria-hidden="true"
+      class="tooltip tooltip-left grid size-8 cursor-grab place-items-center text-muted active:cursor-grabbing [@media(pointer:coarse)]:hidden"
+    >
+      <#Icon iconify="ph:dots-six-vertical" class="size-4" />
+    </span>
+    <Bonfire.UI.Social.FeedPinButtonLive
+      id={"pin-feed-preset-#{@preset.id}"}
+      feed_name={@preset.id}
+      pinned={@pinned}
+      class="btn-sm [@media(pointer:coarse)]:size-11"
+      icon_class="size-4"
+    />
+  </div>
+</li>

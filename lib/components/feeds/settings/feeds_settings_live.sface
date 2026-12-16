@@ -1,22 +1,17 @@
-<div id="feed-settings" class="flex flex-col gap-6 py-4">
-  <p class="text-sm px-4 leading-relaxed text-muted">{l(
-      "Customize your feed experience by configuring default display settings and managing which feeds appear in your feed tabs."
-    )}</p>
-
-  <div id="feed-settings-panel" class="m-4 rounded-box border border-divider overflow-hidden">
-    <div class="grid grid-cols-1">
-      <.form
-        for={@default_feed_form}
-        id="default-feed-form"
-        class="p-5"
-        phx-change="Bonfire.Common.Settings:set"
-      >
-        <Bonfire.UI.Social.DefaultFeedSelectLive
-          presets={@available}
-          id="default-feed-select"
-          scope={@scope}
-        />
-      </.form>
+<div id="feed-settings">
+  <Bonfire.UI.Common.SettingsGroupLive id="feed-settings-panel">
+    <.form
+      for={@default_feed_form}
+      id="default-feed-form"
+      class="px-4 py-3"
+      phx-change="Bonfire.Common.Settings:set"
+    >
+      <Bonfire.UI.Social.DefaultFeedSelectLive
+        presets={@available}
+        id="default-feed-select"
+        scope={@scope}
+      />
+    </.form>
 
       {!-- Disabled until default-sort behavior has sufficient coverage.
       <.form for={@default_feed_form} id="default-sort-form" data-scope="reactions_sort" class="p-5" phx-change="Bonfire.Common.Settings:set">
@@ -46,7 +41,6 @@
         />
       </.form>
       --}
-    </div>
 
     {!-- Disabled because pagination does not consume the user preference.
     <.form for={@default_feed_form} id="feed-pagination-form" class="p-5 border-t border-divider" phx-change="Bonfire.Common.Settings:set">
@@ -59,106 +53,34 @@
       />
     </.form>
     --}
+  </Bonfire.UI.Common.SettingsGroupLive>
 
-    <.form
-      for={@default_feed_form}
-      id="feed-infinite-scroll-form"
-      class="p-5 border-t border-divider [&_label>div>div]:flex-wrap [&_label]:gap-4 [&_input[type=checkbox]]:shrink-0"
-      data-scope="infinite_scroll"
-      phx-change="Bonfire.Common.Settings:set"
-    >
-      <Bonfire.UI.Common.SettingsToggleLive
-        id="infinite_scroll_toggle"
-        show_label={Settings.get([:ui, :infinite_scroll], :preload, context: @__context__) == true}
-        label={l("Dark Pattern")}
-        name={l("Infinite scrolling")}
-        description={l(
-          "Enable infinite scrolling (doom scrolling) instead of pre-loading activities that require clicking 'Show more' to see them"
-        )}
-        keys={[:ui, :infinite_scroll]}
-        disabled_value={:preload}
-        enabled_value
-        default_value={:preload}
-        scope={@scope}
-      />
-    </.form>
-  </div>
-
-  {#if @scope == :instance or
+  {#if @scope != :instance and
       !Bonfire.Common.Settings.get([:ui, :sidebar, :disable_feeds_customization], false, :instance)}
-    <section aria-labelledby="feed-presets-heading" class="flex flex-col gap-3">
-      <div class="flex items-start gap-3 px-4 mb-2">
-        <#Icon iconify="ph:list-star-fill" class="size-5 shrink-0 mt-0.5 text-primary" />
-        <div>
-          <h2 id="feed-presets-heading" class="text-base font-bold">{l("Feed presets")}</h2>
-          <p class="mt-1 text-sm leading-5 text-muted">{l("Choose which feeds appear in your feed tabs. Drag pinned feeds to reorder them.")}</p>
-        </div>
-      </div>
+    {!-- what is in the tabs, then what can be added to them --}
+    <Bonfire.UI.Common.SettingsGroupLive
+      :if={@pinned != []}
+      id="feed-presets-pinned"
+      title={l("Your feed tabs")}
+    >
       <ul
         id="feed-presets-panel"
-        phx-hook={if @scope != :instance, do: "Draggable"}
+        phx-hook="Draggable"
         data-event="Bonfire.Social.Feeds:preset_nav_reorder"
-        class="w-full divide-hair divide-y divide-divider overflow-hidden"
+        class="settings-group"
       >
-        {#for preset <- @presets || []}
-          <li
-            id={"feed-preset-#{preset.id}"}
-            data-item={preset.id}
-            data-sortable-item={if @scope != :instance and preset[:exclude_from_nav] == false, do: true}
-            class="flex items-center gap-3 px-2 py-2"
-          >
-            <span
-              :if={@scope != :instance and preset[:exclude_from_nav] == false}
-              data-sortable-handler
-              data-tip={l("Drag to reorder")}
-              aria-hidden="true"
-              class="tooltip tooltip-right cursor-grab active:cursor-grabbing text-muted p-1 [@media(pointer:coarse)]:hidden"
-            >
-              <#Icon iconify="ph:dots-six-vertical" class="size-4" />
-            </span>
-            <div class="size-8 rounded-box bg-base-200 shrink-0 grid place-items-center text-muted">
-              <Iconify.iconify icon={preset[:icon] || "ic:baseline-rss-feed"} class="size-5" />
-            </div>
-            <div class="flex-1 min-w-0">
-              <h3 class="text-sm font-bold leading-5 break-words">{FeedNavigation.get_name(preset, preset.id)}</h3>
-              <p class="mt-0.5 text-sm leading-5 text-muted break-words">{preset[:description]}</p>
-            </div>
-            <div class="flex shrink-0 items-center gap-1">
-              <div class="w-9 [@media(pointer:coarse)]:w-11">
-                <Bonfire.UI.Social.SubscribeFeedLive
-                  :if={!preset[:current_user_required] and
-                    module_enabled?(Bonfire.UI.Social.SubscribeFeedLive, @__context__)}
-                  feed_name={preset.id}
-                  icon_button_class="btn btn-ghost btn-square size-9 min-h-9 p-0 text-muted"
-                  icon_class="size-5 shrink-0"
-                  as_icon
-                />
-              </div>
-              <button
-                :if={!preset[:built_in]}
-                id={"delete-feed-preset-#{preset.id}"}
-                type="button"
-                phx-click="Bonfire.Social.Feeds:preset_delete"
-                phx-value-id={preset.id}
-                class="btn btn-ghost btn-square size-9 min-h-9 p-0 text-error"
-              >
-                <#Icon iconify="ph:trash-bold" class="size-5 shrink-0" />
-                <span class="sr-only">{l("Delete")}</span>
-              </button>
-              <Bonfire.UI.Social.FeedPinButtonLive
-                id={"pin-feed-preset-#{preset.id}"}
-                feed_name={preset.id}
-                pinned={preset[:exclude_from_nav] == false}
-                class={[
-                  "size-9 min-h-9 [@media(pointer:coarse)]:size-11 [@media(pointer:coarse)]:min-h-11",
-                  "bg-primary/10": preset[:exclude_from_nav] == false
-                ]}
-                icon_class="size-5"
-              />
-            </div>
-          </li>
-        {/for}
+        <Bonfire.UI.Social.FeedPresetRowLive :for={preset <- @pinned} preset={preset} pinned />
       </ul>
-    </section>
+    </Bonfire.UI.Common.SettingsGroupLive>
+    <Bonfire.UI.Common.SettingsGroupLive
+      :if={@unpinned != []}
+      id="feed-presets-unpinned"
+      title={l("More feeds")}
+      description={l("Pin one to add it to your tabs.")}
+    >
+      <ul id="feed-presets-more" class="settings-group">
+        <Bonfire.UI.Social.FeedPresetRowLive :for={preset <- @unpinned} preset={preset} />
+      </ul>
+    </Bonfire.UI.Common.SettingsGroupLive>
   {/if}
 </div>

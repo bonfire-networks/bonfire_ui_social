@@ -401,11 +401,12 @@ defmodule Bonfire.Social.Feeds.LiveHandler do
       Bonfire.UI.Social.FeedNavigation.list_presets(current_user: user)
       |> Enum.map(fn {id, _preset} -> to_string(id) end)
 
-    if Enum.sort(order) == Enum.sort(available_ids) do
+    # the settings page drags only the pinned feeds, so the others keep their order after them; an unknown or repeated feed is refused
+    if order != [] and order -- available_ids == [] do
       with {:ok, settings} <-
              Bonfire.Common.Settings.put(
                [Bonfire.UI.Social.FeedLive, :nav_order],
-               order,
+               order ++ (available_ids -- order),
                current_user: user
              ) do
         {:noreply, maybe_assign_context(socket, settings)}
