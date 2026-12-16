@@ -13,7 +13,6 @@ defmodule Bonfire.UI.Social.SuspendedFeedDefaultsTest do
     |> refute_has("#default-sort-form")
     |> refute_has("#feed-pagination-form")
     |> assert_has("#default-feed-form")
-    |> assert_has("#feed-infinite-scroll-form")
   end
 
   test "saved defaults are ignored while explicit sorting and pagination remain available" do

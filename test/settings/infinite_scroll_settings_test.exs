@@ -164,35 +164,24 @@ defmodule Bonfire.UI.Social.InfiniteScrollSettingsTest do
     end
   end
 
-  describe "infinite-scroll toggle in feed settings UI" do
-    test "toggle is unchecked by default", %{conn: conn} do
+  describe "infinite scrolling is set on the Safety page only" do
+    test "the Feeds page has no control for it", %{conn: conn} do
       conn
       |> visit("/settings/user/feeds")
-      |> refute_has("#infinite_scroll_toggle[checked]")
+      |> assert_has("#default-feed-form")
+      |> refute_has("[name*='infinite_scroll']")
     end
 
-    test "checking the toggle persists `true` (doom scrolling)", %{conn: conn} do
-      conn
-      |> visit("/settings/user/feeds")
-      |> within("form[data-scope=infinite_scroll]", fn session ->
-        check(session, "Infinite scrolling", exact: false)
-      end)
-      # Revisit to confirm the toggle persisted as checked
-      |> visit("/settings/user/feeds")
-      |> assert_has("#infinite_scroll_toggle[checked]")
-    end
-
-    test "unchecking the toggle restores `:preload`", %{conn: conn, me: me} do
-      Settings.put([:ui, :infinite_scroll], true, current_user: me, scope: :user)
+    test "choosing doom scrolling on the Safety page is saved", %{conn: conn} do
+      row = "#setting-bonfire-ui-infinite_scroll"
 
       conn
-      |> visit("/settings/user/feeds")
-      |> assert_has("#infinite_scroll_toggle[checked]")
-      |> within("form[data-scope=infinite_scroll]", fn session ->
-        uncheck(session, "Infinite scrolling", exact: false)
-      end)
-      |> visit("/settings/user/feeds")
-      |> refute_has("#infinite_scroll_toggle[checked]")
+      |> visit("/settings/user/safety")
+      |> wait_async()
+      |> choose("#{row} input[value='true']", "Enable doom scrolling")
+      |> visit("/settings/user/safety")
+      |> wait_async()
+      |> assert_has("#{row} input[value='true'][checked]")
     end
   end
 end

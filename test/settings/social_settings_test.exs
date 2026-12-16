@@ -282,7 +282,7 @@ defmodule Bonfire.UI.Social.SettingsTest do
 
       conn(user: alice, account: account)
       |> visit("/settings/user/discussions")
-      |> assert_has("[data-role=generated_settings]",
+      |> refute_has("[data-role=generated_settings]",
         text: "How discussions are laid out and sorted"
       )
       |> assert_has("[data-role=generated_settings]", text: "Default layout")
@@ -398,11 +398,7 @@ defmodule Bonfire.UI.Social.SettingsTest do
       account = fake_account!()
       alice = fake_user!(account)
 
-      keys =
-        Bonfire.Common.ConfigSettingsRegistry.in_category(:appearance, :user)
-        |> Enum.find_value(fn {keys, _declaration, _access} ->
-          if List.last(keys) == :icon_weight, do: keys
-        end)
+      keys = Config.keys_tree([:ui, :theme, :icon_weight])
 
       conn(user: alice, account: account)
       |> visit("/settings/user/appearance")
@@ -422,11 +418,7 @@ defmodule Bonfire.UI.Social.SettingsTest do
         current_user: Bonfire.Me.Users.get_current(alice.id)
       )
 
-      keys =
-        Bonfire.Common.ConfigSettingsRegistry.in_category(:appearance, :user)
-        |> Enum.find_value(fn {keys, _declaration, _access} ->
-          if List.last(keys) == :icon_weight, do: keys
-        end)
+      keys = Config.keys_tree([:ui, :theme, :icon_weight])
 
       {:ok, view, _html} =
         live(
@@ -450,11 +442,11 @@ defmodule Bonfire.UI.Social.SettingsTest do
     end
 
     test "the Animal avatars row takes its name and description from its declaration only" do
-      declaration =
-        Bonfire.Common.ConfigSettingsRegistry.in_category(:appearance, :user)
-        |> Enum.find_value(fn {keys, declaration, _access} ->
-          if List.last(keys) == :animal_avatars, do: declaration
-        end)
+      %{declared: declaration} =
+        Bonfire.Common.ConfigSettingsRegistry.locate([
+          Bonfire.UI.Common.AvatarLive,
+          :animal_avatars
+        ])
 
       assert declaration[:name] == "Animal avatars"
 
@@ -467,11 +459,7 @@ defmodule Bonfire.UI.Social.SettingsTest do
       alice = fake_user!(account)
       conn = conn(user: alice, account: account)
 
-      keys =
-        Bonfire.Common.ConfigSettingsRegistry.in_category(:appearance, :user)
-        |> Enum.find_value(fn {keys, _declaration, _access} ->
-          if List.last(keys) == :autoplay, do: keys
-        end)
+      keys = Config.keys_tree([Bonfire.UI.Social.Activity.MediaLive, :autoplay])
 
       {:ok, view, _html} = live(conn, "/settings/user/appearance")
 
@@ -890,27 +878,29 @@ defmodule Bonfire.UI.Social.SettingsTest do
 
     @layout_keys [Bonfire.UI.Social.ThreadLive, :thread_mode]
 
+    # the pages a term's results show on: a result in a group shows on the group's page
+    defp pages_found(term) do
+      ConfigSettingsRegistry.search(term, :user)
+      |> Enum.map(&ConfigSettingsRegistry.page_of(&1.category))
+      |> Enum.filter(&(&1 && Bonfire.UI.Me.SettingsViewLive.category?(&1)))
+      |> Enum.uniq()
+    end
+
     # a term the search finds today in at least two categories that have a page of their own
     setup do
       term =
         Enum.find(
           ~w(default show size limit max media image layout feed post thread display order),
           fn term ->
-            ConfigSettingsRegistry.search(term, :user)
-            |> Enum.filter(&Bonfire.UI.Me.SettingsViewLive.category?(&1.category))
-            |> Enum.map(& &1.category)
-            |> Enum.uniq()
+            term
+            |> pages_found()
             |> length() > 1
           end
         )
 
       assert term, "no candidate term is found in two categories today"
 
-      categories =
-        ConfigSettingsRegistry.search(term, :user)
-        |> Enum.filter(&Bonfire.UI.Me.SettingsViewLive.category?(&1.category))
-        |> Enum.map(& &1.category)
-        |> Enum.uniq()
+      categories = pages_found(term)
 
       account = fake_account!()
       me = fake_user!(account)
@@ -928,13 +918,15 @@ defmodule Bonfire.UI.Social.SettingsTest do
       categories: [first, second | _]
     } do
       all = ConfigSettingsRegistry.search(term, :user)
-      assert Enum.any?(all, &(&1.category == second)), "control: both categories are found"
-      assert Enum.any?(all, &(&1.category == first))
+      assert Enum.any?(all, &(ConfigSettingsRegistry.page_of(&1.category) == second)),
+             "control: both categories are found"
+
+      assert Enum.any?(all, &(ConfigSettingsRegistry.page_of(&1.category) == first))
 
       narrowed = ConfigSettingsRegistry.within_category(all, first)
       assert narrowed != []
       assert Enum.all?(narrowed, &(first in Enum.map(&1.category_path, fn {slug, _} -> slug end)))
-      refute Enum.any?(narrowed, &(&1.category == second))
+      refute Enum.any?(narrowed, &(ConfigSettingsRegistry.page_of(&1.category) == second))
     end
 
     test "the nav is filtered by the results, and a page link narrows them", %{

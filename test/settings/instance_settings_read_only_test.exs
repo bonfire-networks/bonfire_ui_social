@@ -1,6 +1,6 @@
 defmodule Bonfire.UI.Social.InstanceSettingsReadOnlyTest do
   @moduledoc """
-  A role that may only look at an instance settings tab (`read:` in `Bonfire.UI.Me.InstanceSettings`) reaches the tab's component, so the component's own writes and reads check their verbs: importing instance-wide blocks needs `:block`, and everyone's jobs and the current config values need `:configure`. See `team-docs/plans/instance-settings-access.md`, step 7.
+  A role that may only look at an instance settings tab (`read:` in `Bonfire.UI.Me.InstanceSettings`) reaches the tab's component, so the component's own writes and reads check their verbs: importing instance-wide blocks needs `:block`, and everyone's jobs and the current config values need `:configure`.
   """
   # jobs are written straight to the jobs table
   use Bonfire.UI.Social.ConnCase, async: false
@@ -96,6 +96,39 @@ defmodule Bonfire.UI.Social.InstanceSettingsReadOnlyTest do
 
     html = import_instance_wide(conn(user: blocker, account: account), "blocks")
     assert html =~ @queued, "control: a block list is"
+  end
+
+  test "an instance-wide import links to the instance's import status, for whoever may see it", %{
+    account: account,
+    admin_account: admin_account,
+    admin: admin
+  } do
+    conn(user: admin, account: admin_account)
+    |> visit("/settings/instance/blocks_import")
+    |> assert_has("#import-past a[href='/settings/instance/import_status']")
+
+    # `:block` is enough to import, not to open that page
+    blocker = Bonfire.Me.Fake.instance_role!(fake_user!(account), :block)
+
+    conn(user: blocker, account: account)
+    |> visit("/settings/instance/blocks_import")
+    |> assert_has(@import_form)
+    |> refute_has("#import-past")
+  end
+
+  test "the instance's block lists download from its export page", %{
+    admin_account: admin_account,
+    admin: admin
+  } do
+    session =
+      conn(user: admin, account: admin_account) |> visit("/settings/instance/blocks_export")
+
+    for type <- ["silenced", "ghosted"] do
+      assert_has(
+        session,
+        "#export-blocks a[download][href='/settings/export/csv/#{type}?scope=instance_wide']"
+      )
+    end
   end
 
   test "a mediator looking at the import status sees only their own jobs", %{

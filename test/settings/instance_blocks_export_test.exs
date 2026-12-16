@@ -1,5 +1,5 @@
 defmodule Bonfire.UI.Social.InstanceBlocksExportTest do
-  @moduledoc "Downloading the instance-wide block lists (`/settings/export/csv/<type>?scope=instance_wide`) needs the access of the instance blocks export tab (`Bonfire.UI.Social.InstanceExportLive`), not only being signed in. See `team-docs/plans/settings-bug-batch-1.md` (S1)."
+  @moduledoc "Downloading the instance-wide block lists (`/settings/export/csv/<type>?scope=instance_wide`) needs the access of the instance blocks export tab (`Bonfire.UI.Social.InstanceExportLive`), not only being signed in."
   use Bonfire.UI.Social.ConnCase, async: false
   @moduletag :ui
 

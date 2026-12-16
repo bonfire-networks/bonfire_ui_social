@@ -2,6 +2,37 @@ defmodule Bonfire.UI.Social.FeedOrderTest do
   use Bonfire.UI.Social.ConnCase, async: false
   @moduletag :ui
 
+  test "the pinned feeds have a list of their own, and dragging sends only those" do
+    user = fake_user!()
+
+    pinned =
+      for {id, %{exclude_from_nav: false}} <-
+            Bonfire.UI.Social.FeedNavigation.list_presets(current_user: user),
+          do: to_string(id)
+
+    order = Enum.reverse(pinned)
+    assert length(order) > 1
+
+    conn(user: user)
+    |> visit("/settings/user/feeds")
+    |> assert_has("#feed-presets-panel > li", count: length(pinned))
+    |> assert_has("#feed-presets-more > li")
+    |> refute_has("#feed-presets-more [data-sortable-handler]")
+    |> PhoenixTest.unwrap(fn view ->
+      Phoenix.LiveViewTest.render_hook(view, "Bonfire.Social.Feeds:preset_nav_reorder", %{
+        "target_order" => order
+      })
+    end)
+    |> assert_has("#feed-presets-panel > li:first-child#feed-preset-#{hd(order)}")
+    # a feed named twice is refused, so the order stays
+    |> PhoenixTest.unwrap(fn view ->
+      Phoenix.LiveViewTest.render_hook(view, "Bonfire.Social.Feeds:preset_nav_reorder", %{
+        "target_order" => [List.last(order), List.last(order)]
+      })
+    end)
+    |> assert_has("#feed-presets-panel > li:first-child#feed-preset-#{hd(order)}")
+  end
+
   test "drag hook saves the navbar order and ignores invalid orders" do
     user = fake_user!()
     presets = Bonfire.UI.Social.FeedNavigation.list_presets(current_user: user)
