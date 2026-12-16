@@ -131,6 +131,24 @@ defmodule Bonfire.UI.Social.MarkdownExportTest do
       assert response(conn, 404)
     end
 
+    test "a signed-in user gets a non-public post they may read, and a guest gets a 404 for it but the file of a public one",
+         %{conn: conn} do
+      author = fake_user!()
+
+      local =
+        fake_post!(author, "local", %{post_content: %{html_body: "Body only for this instance"}})
+
+      public = fake_post!(author, "public", %{post_content: %{html_body: "Body for everyone"}})
+
+      # the positive first
+      assert response(get(conn, "/post/markdown/#{id(local)}"), 200) =~
+               "Body only for this instance"
+
+      guest = Phoenix.ConnTest.build_conn()
+      assert response(get(guest, "/post/markdown/#{id(local)}"), 404)
+      assert response(get(guest, "/post/markdown/#{id(public)}"), 200) =~ "Body for everyone"
+    end
+
     test "404s for a post we are not permitted to read", %{conn: conn} do
       someone_else = fake_user!()
 

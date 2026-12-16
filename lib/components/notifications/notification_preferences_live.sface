@@ -55,8 +55,8 @@
               id="notification-push-toggle"
               type="button"
               aria-expanded="false"
-              aria-controls="notification-push"
-              phx-click={JS.toggle(to: "#notification-push")
+              aria-controls="notification-push-setup"
+              phx-click={JS.toggle(to: "#notification-push-setup")
               |> JS.toggle_attribute({"aria-expanded", "true", "false"})}
               class="group/push inline-flex h-7 items-center gap-1 rounded-field bg-base-100 pl-2.5 pr-2 type-caption font-medium shadow-xs transition-transform duration-150 active:scale-[0.97]"
             >
@@ -108,10 +108,10 @@
           </div>
         </div>
 
-        {!-- every device push goes to, and turning push on in this browser: the one component that owns the subscription, shown when the Push card's button opens it. Hidden, not left out, so it is still rendered and mounted on every visit, as it was when it sat at the top of the panel --}
+        {!-- every device push goes to, and turning push on in this browser: the one component that owns the subscription, shown when the Push card's button opens it. Hidden, not left out, so it is still rendered and mounted on every visit, as it was when it sat at the top of the panel. Not `id="notification-push"`: some content blockers' lists hide that id with `!important`, which beats the inline display the button sets, so the opened box stayed invisible --}
         <div
           :if={push?}
-          id="notification-push"
+          id="notification-push-setup"
           class="notification-push-section hidden rounded-box border border-divider px-4 py-3"
         >
           <StatefulComponent

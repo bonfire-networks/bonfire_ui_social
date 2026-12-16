@@ -108,8 +108,29 @@ defmodule Bonfire.UI.Social.FeedView do
     |> escape()
   end
 
-  def activity_content(data) do
-    escape(e(data, :post_content, :html_body, nil))
+  @doc """
+  The HTML of an object's body for a feed, rendered with the options the web UI renders it with (`Bonfire.UI.Common.HtmlBodyLive.rich_opts/1`). It is not escaped: each feed template escapes it once for its own format.
+
+  A remote body is stored sanitized HTML, so it is used as stored; a local body may hold markdown and/or HTML, which is sanitized.
+
+  Limitation: a body stored without sanitizing is shown as stored if remote, as in the web UI.
+  """
+  def activity_content(data, is_remote) do
+    case e(data, :post_content, :html_body, nil) do
+      html when is_binary(html) and html != "" ->
+        opts = Bonfire.UI.Common.HtmlBodyLive.rich_opts(is_remote)
+
+        if opts[:skip_markdown],
+          do: html,
+          else:
+            Text.maybe_markdown_to_html(
+              html,
+              [link_rel: nil] ++ Keyword.delete(opts, :skip_markdown)
+            )
+
+      _ ->
+        ""
+    end
   end
 
   def activity_context(activity) do

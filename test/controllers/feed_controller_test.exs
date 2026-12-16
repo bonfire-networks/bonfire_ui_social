@@ -55,6 +55,284 @@ defmodule Bonfire.UI.Social.FeedControllerTest do
     end
   end
 
+  describe "an item's content in the rss feed" do
+    # what a feed reader sees once the XML is decoded one time
+    defp decoded_description(body) do
+      [_, description] = Regex.run(~r{<description>(.*?)</description>}s, body)
+
+      description
+      |> String.replace("&lt;", "<")
+      |> String.replace("&gt;", ">")
+      |> String.replace("&quot;", "\"")
+      |> String.replace("&amp;", "&")
+    end
+
+    test "of a local post written in markdown is HTML, not escaped HTML" do
+      author = fake_user!()
+
+      {:ok, _} =
+        Posts.publish(
+          current_user: author,
+          post_attrs: %{
+            post_content: %{html_body: "**bold** and a [link](https://example.com)"}
+          },
+          boundary: "public"
+        )
+
+      body =
+        conn()
+        |> get("/feed/user_activities/#{author.character.username}/feed.rss")
+        |> response(200)
+
+      description = decoded_description(body)
+
+      assert description =~ "<strong>bold</strong>"
+      refute description =~ "&lt;"
+    end
+
+    test "of a local post written in HTML is HTML, not escaped HTML" do
+      author = fake_user!()
+
+      {:ok, _} =
+        Posts.publish(
+          current_user: author,
+          post_attrs: %{post_content: %{html_body: "<p>local <strong>bold</strong></p>"}},
+          boundary: "public"
+        )
+
+      body =
+        conn()
+        |> get("/feed/user_activities/#{author.character.username}/feed.rss")
+        |> response(200)
+
+      description = decoded_description(body)
+
+      assert description =~ "<strong>bold</strong>"
+      refute description =~ "&lt;"
+    end
+
+    test "of a remote post stored as HTML is HTML, not escaped HTML" do
+      actor = "https://mocked.local/users/karen"
+
+      Tesla.Mock.mock(fn %{method: :get, url: ^actor} ->
+        Tesla.Mock.json(Bonfire.Federate.ActivityPub.Simulate.actor_json(actor))
+      end)
+
+      {:ok, remote} = Bonfire.Federate.ActivityPub.Simulate.fake_remote_user(actor)
+
+      {:ok, _} =
+        Posts.publish(
+          current_user: remote,
+          post_attrs: %{post_content: %{html_body: "<p>remote <strong>bold</strong></p>"}},
+          boundary: "public"
+        )
+
+      body =
+        conn()
+        |> get("/feed/user_activities/#{remote.character.username}/feed.rss")
+        |> response(200)
+
+      description = decoded_description(body)
+
+      assert description =~ "<strong>bold</strong>"
+      refute description =~ "&lt;"
+    end
+  end
+
+  describe "an entry's content in the atom feed" do
+    # what a feed reader sees once the XML is decoded one time
+    defp decoded_atom_content(body) do
+      [_, content] = Regex.run(~r{<content type="html">(.*?)</content>}s, body)
+
+      content
+      |> String.replace("&lt;", "<")
+      |> String.replace("&gt;", ">")
+      |> String.replace("&quot;", "\"")
+      |> String.replace("&amp;", "&")
+    end
+
+    defp atom_body(username) do
+      conn()
+      |> get("/feed/user_activities/#{username}/feed.atom")
+      |> response(200)
+    end
+
+    test "of a local post written in markdown is HTML, not escaped HTML" do
+      author = fake_user!()
+
+      {:ok, _} =
+        Posts.publish(
+          current_user: author,
+          post_attrs: %{
+            post_content: %{html_body: "**bold** and a [link](https://example.com)"}
+          },
+          boundary: "public"
+        )
+
+      content = decoded_atom_content(atom_body(author.character.username))
+
+      assert content =~ "<strong>bold</strong>"
+      refute content =~ "&lt;"
+    end
+
+    test "of a local post written in HTML is HTML, not escaped HTML" do
+      author = fake_user!()
+
+      {:ok, _} =
+        Posts.publish(
+          current_user: author,
+          post_attrs: %{post_content: %{html_body: "<p>local <strong>bold</strong></p>"}},
+          boundary: "public"
+        )
+
+      content = decoded_atom_content(atom_body(author.character.username))
+
+      assert content =~ "<strong>bold</strong>"
+      refute content =~ "&lt;"
+    end
+
+    test "of a remote post stored as HTML is HTML, not escaped HTML" do
+      actor = "https://mocked.local/users/karen"
+
+      Tesla.Mock.mock(fn %{method: :get, url: ^actor} ->
+        Tesla.Mock.json(Bonfire.Federate.ActivityPub.Simulate.actor_json(actor))
+      end)
+
+      {:ok, remote} = Bonfire.Federate.ActivityPub.Simulate.fake_remote_user(actor)
+
+      {:ok, _} =
+        Posts.publish(
+          current_user: remote,
+          post_attrs: %{post_content: %{html_body: "<p>remote <strong>bold</strong></p>"}},
+          boundary: "public"
+        )
+
+      content = decoded_atom_content(atom_body(remote.character.username))
+
+      assert content =~ "<strong>bold</strong>"
+      refute content =~ "&lt;"
+    end
+  end
+
+  describe "a remote post's unsafe HTML in a feed" do
+    setup do
+      actor = "https://mocked.local/users/karen"
+
+      Tesla.Mock.mock(fn %{method: :get, url: ^actor} ->
+        Tesla.Mock.json(Bonfire.Federate.ActivityPub.Simulate.actor_json(actor))
+      end)
+
+      {:ok, _} = ActivityPub.Actor.get_cached_or_fetch(ap_id: actor)
+      {:ok, remote} = Bonfire.Me.Users.by_ap_id(actor)
+
+      # the incoming note carries the unsafe markup, so what the feed shows went through the real ingest
+      unsafe = "<p onclick=\"alert(2)\">ok</p><script>alert(1)</script>"
+      note_id = "#{actor}/statuses/unsafe-#{System.unique_integer([:positive])}"
+      public = "https://www.w3.org/ns/activitystreams#Public"
+
+      note = %{
+        "@context" => "https://www.w3.org/ns/activitystreams",
+        "type" => "Note",
+        "id" => note_id,
+        "attributedTo" => actor,
+        "to" => [public],
+        "cc" => [],
+        "content" => unsafe,
+        "published" => DateTime.to_iso8601(DateTime.utc_now())
+      }
+
+      assert {:ok, _} =
+               ActivityPub.Federator.Transformer.handle_incoming(%{
+                 "@context" => "https://www.w3.org/ns/activitystreams",
+                 "type" => "Create",
+                 "id" => note_id <> "/activity",
+                 "actor" => actor,
+                 "to" => [public],
+                 "cc" => [],
+                 "object" => note
+               })
+
+      # the control: what arrived was unsafe, so a feed free of it was made safe on the way in
+      assert note["content"] =~ "<script"
+      assert {:ok, %{pointer_id: pointer_id}} = ActivityPub.Object.get_cached(ap_id: note_id)
+      assert is_binary(pointer_id), "the note was not stored as a post"
+
+      {:ok, remote: remote}
+    end
+
+    for {format, pattern} <- [
+          {"rss", ~S{<description>(.*?)</description>}},
+          {"atom", ~S{<content type="html">(.*?)</content>}}
+        ] do
+      test "is sanitized in the #{format} feed", %{remote: remote} do
+        body =
+          conn()
+          |> get("/feed/user_activities/#{remote.character.username}/feed.#{unquote(format)}")
+          |> response(200)
+
+        [_, content] = Regex.run(Regex.compile!(unquote(pattern), "s"), body)
+
+        decoded =
+          content
+          |> String.replace("&lt;", "<")
+          |> String.replace("&gt;", ">")
+          |> String.replace("&quot;", "\"")
+          |> String.replace("&amp;", "&")
+
+        # the positive first, so an empty content cannot pass the refutes below
+        assert decoded =~ "<p"
+        assert decoded =~ "ok</p>"
+        refute decoded =~ "<script"
+        refute decoded =~ "onclick"
+      end
+    end
+  end
+
+  test "a local markdown link with a script URL is not live in the rss item" do
+    author = fake_user!()
+
+    {:ok, _} =
+      Posts.publish(
+        current_user: author,
+        post_attrs: %{post_content: %{html_body: "[x](javascript:alert(1)) and **bold**"}},
+        boundary: "public"
+      )
+
+    body =
+      conn()
+      |> get("/feed/user_activities/#{author.character.username}/feed.rss")
+      |> response(200)
+
+    # the positive first, so an empty feed cannot pass the refute below
+    assert decoded_description(body) =~ "<strong>bold</strong>"
+    refute body =~ "javascript:"
+  end
+
+  test "a summary holding HTML cannot add markup to the rss item" do
+    author = fake_user!()
+
+    {:ok, _} =
+      Posts.publish(
+        current_user: author,
+        post_attrs: %{
+          post_content: %{
+            summary: "<p>warning</p><script>alert(1)</script>",
+            html_body: "the body"
+          }
+        },
+        boundary: "public"
+      )
+
+    body =
+      conn()
+      |> get("/feed/user_activities/#{author.character.username}/feed.rss")
+      |> response(200)
+
+    # the positive first, so an empty feed cannot pass the refute below
+    assert body =~ "the body"
+    refute body =~ "<script"
+  end
+
   test "an unknown feed name renders a 404 instead of crashing (was: uncaught throw :not_found)" do
     # Bonfire.Fail implements Plug.Exception, so in prod it renders a 404 page;
     # in tests the raise surfaces wrapped with the 404 plug_status
