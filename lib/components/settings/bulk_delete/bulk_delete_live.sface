@@ -1,0 +1,74 @@
+<div id={@id} class="flex flex-col gap-3">
+  <p :if={@scope == :remote} class="text-sm text-muted">
+    {l("Choose which old copies of other instances' posts to delete from this instance.")}
+    {l(
+      "By default, things that local users liked, boosted, bookmarked or replied to, posts in threads with a local participant, and posts by authors that someone here follows, as well as anything not public is kept."
+    )}
+    {l("You can change these rules below.")}
+  </p>
+  <p :if={@scope != :remote} class="text-sm text-muted">
+    {l("Choose what to delete from your profile. Your profile, followers and settings stay.")}
+  </p>
+
+  <Bonfire.UI.Social.FeedFiltersModalContentLive
+    id="bulk-delete-filters"
+    feed_filters={@filters}
+    sections={sections(@scope)}
+    origin_choices={origin_choices(@scope)}
+    {...visibility_lock_props(@scope)}
+    apply_to={{Bonfire.UI.Social.BulkDeleteLive, @id}}
+  />
+
+  <p :if={@error} role="alert" class="text-sm text-error">{@error}</p>
+
+  <div :if={@applied? and is_integer(@count)} class="flex flex-col gap-3">
+    <p class="text-sm font-medium" data-role="bulk_delete_count">{count_text(@count)}</p>
+
+    <div
+      id="bulk-delete-preview"
+      class="max-h-96 overflow-y-auto rounded-box border border-base-content/10"
+    >
+      <Bonfire.UI.Social.FeedLive
+        id={preview_id(@filters)}
+        feed_name={:custom}
+        feed_filters={preview_filters(@selection)}
+        hide_filters
+        hide_actions
+      />
+    </div>
+
+    <div :if={@count > 0} class="flex flex-col gap-3">
+      <form
+        :if={@scope != :remote}
+        id="bulk-delete-federate"
+        phx-change="set_federate"
+        phx-target={@myself}
+      >
+        <input type="hidden" name="federate" value="false">
+        <label for="bulk-delete-federate-input" class="flex items-center gap-2 text-sm cursor-pointer">
+          <input
+            id="bulk-delete-federate-input"
+            type="checkbox"
+            name="federate"
+            value="true"
+            checked={@federate}
+            class="checkbox checkbox-sm"
+          />
+          {l("Federate deletions")}
+        </label>
+        <p class="text-xs text-muted pl-6">
+          {l("Ask other fediverse servers to delete their copies too.")}
+        </p>
+      </form>
+
+      <p class="text-sm text-muted">{l("You will verify your identity before anything is deleted. This cannot be undone.")}</p>
+
+      <LinkLive
+        target="_self"
+        opts={id: "bulk-delete-confirm"}
+        to={confirm_path(current_user(@__context__), @filters, @federate, @scope)}
+        class="btn btn-sm btn-error self-end"
+      >{l("Delete these items")}</LinkLive>
+    </div>
+  </div>
+</div>

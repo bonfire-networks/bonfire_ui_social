@@ -6,7 +6,7 @@ defmodule Bonfire.UI.Social.BackgroundProcessingStatusLive do
     parent: :your_data,
     link: "/settings/user/import_status",
     scopes: [:user],
-    order: 3
+    order: 4
   )
 
   Bonfire.Common.Settings.declare_settings_category(:advanced_import_status,
@@ -375,7 +375,9 @@ defmodule Bonfire.UI.Social.BackgroundProcessingStatusLive do
       jobs
       |> Enum.group_by(fn job -> get_in(job.args, ["op"]) end)
       |> Enum.map(fn {op_code, job_list} ->
-        {op_code, format_operation_type(op_code), length(job_list)}
+        # a group that holds any remote prune is named for what it is, not as one's own data
+        scope = if Enum.any?(job_list, &(&1.args["scope"] == "remote")), do: "remote"
+        {op_code, format_operation_type(op_code, scope), length(job_list)}
       end)
 
     # |> Enum.into(%{})
@@ -455,7 +457,7 @@ defmodule Bonfire.UI.Social.BackgroundProcessingStatusLive do
 
   defp format_job(job, users_by_identifier, media_urls) do
     op_code = job_op(job)
-    op_type = op_code |> format_operation_type()
+    op_type = format_operation_type(op_code, job.args["scope"])
     identifier = identifier(job.args) || Map.get(media_urls, job.args["media_id"])
     target_user = if identifier, do: Map.get(users_by_identifier, identifier)
 
@@ -475,6 +477,7 @@ defmodule Bonfire.UI.Social.BackgroundProcessingStatusLive do
       id: job.id,
       op_code: op_code,
       operation: op_type,
+      scope: job.args["scope"],
       identifier: identifier,
       context: e(job.args, "params", "inbox", nil) || e(job.args, "context", nil),
       target_user: target_user,
@@ -528,11 +531,16 @@ defmodule Bonfire.UI.Social.BackgroundProcessingStatusLive do
 
   defp type_group_queues(_), do: nil
 
+  # a bulk delete is the person's own data unless its job says it is an instance admin's prune of remote posts
+  defp format_operation_type("bulk_delete", "remote"), do: l("Delete some data")
+  defp format_operation_type(op_code, _scope), do: format_operation_type(op_code)
+
   defp format_operation_type("fetch_remote"), do: l("Fetch content")
   defp format_operation_type("publish"), do: l("Prep for federation")
   defp format_operation_type("publish_one"), do: l("Outgoing federation")
   defp format_operation_type("incoming_ap_doc"), do: l("Incoming federation")
   defp format_operation_type("remote_media"), do: l("Fetching remote file")
+  defp format_operation_type("bulk_delete"), do: l("Delete some of my data")
 
   defp format_operation_type("incoming_unverified_ap_doc"),
     do: l("Incoming federation (unverified)")
@@ -610,6 +618,7 @@ defmodule Bonfire.UI.Social.BackgroundProcessingStatusLive do
   def friendly_operation("publish_one", _), do: l("Sending activity")
   def friendly_operation("publish", _), do: l("Preparing to send")
   def friendly_operation("remote_media", _), do: l("Fetching remote file")
+  def friendly_operation("bulk_delete", _), do: l("Deleting some of your data")
 
   # an import op says what its jobs do through the extension that handles it, else its label, else its code
   def friendly_operation(op_code, detail) do
@@ -617,6 +626,10 @@ defmodule Bonfire.UI.Social.BackgroundProcessingStatusLive do
 
     if is_binary(detail), do: "#{name} (#{detail})", else: name
   end
+
+  @doc "As `friendly_operation/2`, for a job whose `\"scope\"` arg is `scope`: a bulk delete of scope `\"remote\"` is not one's own data."
+  def friendly_operation("bulk_delete", _context, "remote"), do: l("Deleting some data")
+  def friendly_operation(op_code, context, _scope), do: friendly_operation(op_code, context)
 
   defp format_errors(errors) when is_list(errors) do
     errors

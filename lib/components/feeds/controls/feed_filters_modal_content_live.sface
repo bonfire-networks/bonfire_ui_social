@@ -29,7 +29,7 @@
       label_id={"#{@id}_origin_label"}
       value_class="max-w-45"
       active={!Bonfire.UI.Social.FeedFiltersModalContentLive.origin_matches?(@pending_filters, :all)}
-      value={Bonfire.UI.Social.FeedFiltersModalContentLive.origin_summary(@pending_filters)}
+      value={Bonfire.UI.Social.FeedFiltersModalContentLive.origin_summary(@pending_filters, @origin_choices)}
     >
       <div class="pb-3 flex flex-col gap-2">
         {#case @preset_origin_info}
@@ -46,11 +46,15 @@
           {#match _}
             {!-- stacked options (a segmented control wraps at sidebar width) --}
             <div role="radiogroup" aria-labelledby={"#{@id}_origin_label"} class="flex flex-col">
-              {#for {value, label} <- [
-                  {:all, l("Anywhere")},
-                  {:local, l("This instance")},
-                  {:remote, l("Other instances")}
-                ]}
+              {#for {value, label} <-
+                  Enum.filter(
+                    [
+                      {:all, Bonfire.UI.Social.FeedFiltersModalContentLive.origin_all_label(@origin_choices)},
+                      {:local, l("This instance")},
+                      {:remote, l("Other instances")}
+                    ],
+                    fn {value, _} -> value in @origin_choices end
+                  )}
                 <button
                   type="button"
                   role="radio"
@@ -282,6 +286,169 @@
               "btn-primary":
                 e(@pending_filters, :time_limit, 0) == days or
                   (days == 0 and is_nil(e(@pending_filters, :time_limit, nil)))
+            }
+          >
+            {label}
+          </button>
+        {/for}
+      </div>
+    </Bonfire.UI.Common.FeedFilterRowLive>
+
+    {!-- only for hosts that list it in `sections` (eg. the bulk delete): items older than a number of days --}
+    <Bonfire.UI.Common.FeedFilterRowLive
+      :if={:time_before in @sections}
+      id={@id}
+      name="time_before"
+      label={l("Older than")}
+      active={e(@pending_filters, :time_limit_before, nil) != nil}
+      value={Bonfire.UI.Social.FeedFiltersModalContentLive.time_before_summary(@pending_filters)}
+    >
+      <div class="pb-3 flex flex-wrap gap-2">
+        <p class="w-full text-xs text-muted">{l("Only things posted before this long ago")}</p>
+        {#for {days, label} <- Bonfire.UI.Social.FeedFiltersModalContentLive.time_before_options()}
+          <button
+            type="button"
+            phx-click="set_filter"
+            phx-value-time_limit_before={days || ""}
+            phx-target={@myself}
+            class={
+              "btn btn-sm",
+              "btn-primary": e(@pending_filters, :time_limit_before, nil) == days
+            }
+          >
+            {label}
+          </button>
+        {/for}
+      </div>
+    </Bonfire.UI.Common.FeedFilterRowLive>
+
+    {!-- only for hosts that list it in `sections` (eg. the bulk delete): which boundary the item was shared with, several at once --}
+    <Bonfire.UI.Common.FeedFilterRowLive
+      :if={:visibility in @sections}
+      id={@id}
+      name="visibility"
+      label={l("Who could see it")}
+      active={e(@pending_filters, :visibility, []) |> List.wrap() != []}
+      value={Bonfire.UI.Social.FeedFiltersModalContentLive.visibility_summary(@pending_filters)}
+    >
+      <div class="pb-3 flex flex-wrap gap-2">
+        <p :if={@visibility_locked in [nil, []]} class="w-full text-xs text-muted">{l("Only things shared with these. Pick none for all of them.")}</p>
+        <p
+          :if={@visibility_locked not in [nil, []] and @visibility_locked_reason}
+          class="w-full text-xs text-muted"
+          data-role="visibility_locked_reason"
+        >{@visibility_locked_reason}</p>
+        {#for {value, label} <- Bonfire.UI.Social.FeedFiltersModalContentLive.visibility_options()}
+          <button
+            type="button"
+            phx-click="set_filter"
+            phx-value-visibility={value}
+            phx-target={@myself}
+            disabled={@visibility_locked not in [nil, []] and value not in @visibility_locked}
+            aria-pressed={to_string(
+              Bonfire.UI.Social.FeedFiltersModalContentLive.visibility_chosen?(@pending_filters, value)
+            )}
+            class={
+              "btn btn-sm",
+              "btn-primary":
+                Bonfire.UI.Social.FeedFiltersModalContentLive.visibility_chosen?(@pending_filters, value)
+            }
+          >
+            {label}
+          </button>
+        {/for}
+      </div>
+    </Bonfire.UI.Common.FeedFilterRowLive>
+
+    {!-- only for hosts that list it in `sections` (eg. the bulk delete): keep what these people liked, boosted, bookmarked, pinned, quoted or replied to --}
+    <Bonfire.UI.Common.FeedFilterRowLive
+      :if={:exclude_interacted in @sections}
+      id={@id}
+      name="exclude_interacted"
+      label={l("Keep posts that people interacted with")}
+      active={Bonfire.UI.Social.FeedFiltersModalContentLive.keep_choice(@pending_filters, :exclude_interacted) !=
+        nil}
+      value={Bonfire.UI.Social.FeedFiltersModalContentLive.keep_summary(@pending_filters, :exclude_interacted)}
+    >
+      <div class="pb-3 flex flex-wrap gap-2">
+        <p class="w-full text-xs text-muted">{l("Leaves out posts that these people liked, boosted, pinned, quoted or replied to.")}</p>
+        {#for {value, label} <- Bonfire.UI.Social.FeedFiltersModalContentLive.keep_options()}
+          <button
+            type="button"
+            phx-click="set_filter"
+            phx-value-exclude_interacted={value || "none"}
+            phx-target={@myself}
+            class={
+              "btn btn-sm",
+              "btn-primary":
+                Bonfire.UI.Social.FeedFiltersModalContentLive.keep_choice(
+                  @pending_filters,
+                  :exclude_interacted
+                ) == value
+            }
+          >
+            {label}
+          </button>
+        {/for}
+      </div>
+    </Bonfire.UI.Common.FeedFilterRowLive>
+
+    {!-- only for hosts that list it in `sections`: keep what is in a thread these people took part in --}
+    <Bonfire.UI.Common.FeedFilterRowLive
+      :if={:exclude_threads in @sections}
+      id={@id}
+      name="exclude_threads"
+      label={l("Keep posts in conversations with")}
+      active={Bonfire.UI.Social.FeedFiltersModalContentLive.keep_choice(@pending_filters, :exclude_threads) !=
+        nil}
+      value={Bonfire.UI.Social.FeedFiltersModalContentLive.keep_summary(@pending_filters, :exclude_threads)}
+    >
+      <div class="pb-3 flex flex-wrap gap-2">
+        <p class="w-full text-xs text-muted">{l("Leaves out posts in a conversation that these people took part in.")}</p>
+        {#for {value, label} <- Bonfire.UI.Social.FeedFiltersModalContentLive.keep_options()}
+          <button
+            type="button"
+            phx-click="set_filter"
+            phx-value-exclude_threads={value || "none"}
+            phx-target={@myself}
+            class={
+              "btn btn-sm",
+              "btn-primary":
+                Bonfire.UI.Social.FeedFiltersModalContentLive.keep_choice(@pending_filters, :exclude_threads) ==
+                  value
+            }
+          >
+            {label}
+          </button>
+        {/for}
+      </div>
+    </Bonfire.UI.Common.FeedFilterRowLive>
+
+    {!-- only for hosts that list it in `sections`: keep what is by an author these people follow --}
+    <Bonfire.UI.Common.FeedFilterRowLive
+      :if={:exclude_followed_by in @sections}
+      id={@id}
+      name="exclude_followed_by"
+      label={l("Keep posts by people followed by")}
+      active={Bonfire.UI.Social.FeedFiltersModalContentLive.keep_choice(@pending_filters, :exclude_followed_by) !=
+        nil}
+      value={Bonfire.UI.Social.FeedFiltersModalContentLive.keep_summary(@pending_filters, :exclude_followed_by)}
+    >
+      <div class="pb-3 flex flex-wrap gap-2">
+        <p class="w-full text-xs text-muted">{l("Leaves out posts by an author that these people follow.")}</p>
+        {#for {value, label} <- Bonfire.UI.Social.FeedFiltersModalContentLive.keep_options()}
+          <button
+            type="button"
+            phx-click="set_filter"
+            phx-value-exclude_followed_by={value || "none"}
+            phx-target={@myself}
+            class={
+              "btn btn-sm",
+              "btn-primary":
+                Bonfire.UI.Social.FeedFiltersModalContentLive.keep_choice(
+                  @pending_filters,
+                  :exclude_followed_by
+                ) == value
             }
           >
             {label}

@@ -32,6 +32,8 @@ defmodule Bonfire.UI.Social.ImportLive do
   prop scope, :atom, default: nil
   prop type, :atom, default: nil
 
+  @instance_wide_types ~w(blocks ghosts silences)
+
   def update(assigns, socket) do
     {:ok,
      socket
@@ -53,7 +55,9 @@ defmodule Bonfire.UI.Social.ImportLive do
      |> assign_new(:import_started, fn -> false end)
      # the type picked in the dropdown, as the form sent it, so an upload is staged by the source that type names
      |> assign_new(:import_type, fn -> nil end)
-     |> assign(:subscriptions, kept_links(assigns(socket)))
+     # the link a suggested blocklist's button filled in
+     |> assign_new(:prefill_link, fn -> nil end)
+     |> assign(:subscriptions, kept_links(Map.merge(assigns(socket), assigns)))
      |> allow_upload(:file,
        accept: ~w(.csv .json .zip .xml .ics),
        # an archive with media is much bigger than a list
@@ -69,10 +73,10 @@ defmodule Bonfire.UI.Social.ImportLive do
   def handle_progress(:file, %{done?: true, client_name: client_name} = entry, socket) do
     type = staging_type(e(assigns(socket), :import_type, nil), client_name)
 
-    # only someone signed in has an archive to stage, and an archive is a person's own account, never imported instance-wide
+    # only someone signed in has a file to stage, and only a block list is imported instance-wide
     if not is_nil(current_user(socket)) and
          not is_nil(Bonfire.Common.Import.archive_source(type)) and
-         e(assigns(socket), :scope, nil) != :instance_wide do
+         stages_in_scope?(socket, type) do
       # LiveView deletes its copy of the upload once this callback returns, so it's copied for the staging that runs after
       copy =
         consume_uploaded_entry(socket, entry, fn %{path: path} ->
@@ -109,6 +113,13 @@ defmodule Bonfire.UI.Social.ImportLive do
     do: if(String.ends_with?(String.downcase(client_name), ".zip"), do: "archive")
 
   defp staging_type(type, _client_name), do: type
+
+  # a person's own import stages any type; an instance-wide one only a block list, and only for someone who may block for the instance (checked again when the import is queued and when it runs)
+  defp stages_in_scope?(socket, type) do
+    e(assigns(socket), :scope, nil) != :instance_wide or
+      (to_string(type) in @instance_wide_types and
+         Bonfire.Boundaries.can?(socket, :block, :instance) == true)
+  end
 
   # a link pasted with no type: what the sources that read it staged, and the fediverse object it points at (`%{link:, kind:}`), if any. With neither, there is nothing to import. Nothing is created for the object until the person follows or opens it
   def handle_async(
@@ -178,8 +189,8 @@ defmodule Bonfire.UI.Social.ImportLive do
     current_user = current_user_required!(socket)
     ticked = by_staged(params["keys"])
     options = by_staged(params["options"])
-    # the picker's text fields, one set for each staged source (`name[n]`)
-    fields = booking_sites(params["booking_site"])
+    # the picker's fields, one set for each staged source (`name[n]`)
+    fields = picker_fields(params)
 
     # a ticked box's value is matched against the items each source offered, never turned into an atom. Each source with something ticked is imported on its own
     queued =
@@ -197,7 +208,8 @@ defmodule Bonfire.UI.Social.ImportLive do
           staged,
           keys,
           Map.get(options, n, []),
-          Map.get(fields, n, %{})
+          Map.get(fields, n, %{}),
+          scope: e(assigns(socket), :scope, nil)
         )
       end
 
@@ -278,6 +290,13 @@ defmodule Bonfire.UI.Social.ImportLive do
     {:noreply, assign(socket, import_type: params["type"])}
   end
 
+  # a suggested blocklist's button: its link is filled in, as a block list, for the person to import from (the button also picks the type and the Link tab in the browser)
+  def handle_event("use_blocklist", %{"link" => link}, socket) do
+    if Enum.any?(suggested_blocklists(), &(&1[:csv] == link)),
+      do: {:noreply, assign(socket, import_type: "blocks", prefill_link: link)},
+      else: {:noreply, socket}
+  end
+
   # how often a kept link is fetched again, picked in its row
   def handle_event("set_interval", %{"id" => id, "interval" => minutes}, socket) do
     with {minutes, ""} when minutes > 0 <- Integer.parse(minutes),
@@ -314,24 +333,39 @@ defmodule Bonfire.UI.Social.ImportLive do
     {:noreply, assign(socket, :subscriptions, kept_links(assigns(socket)))}
   end
 
-  # only the person's own can be changed or stopped
+  # only the person's own can be changed or stopped, or on the instance page the instance's, by someone who may block for the instance
   defp own_subscription(socket, id) do
     socket
     |> assigns()
-    |> e(:__context__, nil)
-    |> current_user_id()
-    |> Bonfire.Social.Import.Subscriptions.list()
+    |> subscriptions()
     |> Enum.find(&(&1.id == id))
   end
 
-  # the links the person keeps in sync, as the page lists them: what to show in a row
-  defp kept_links(assigns) do
-    case current_user_id(e(assigns, :__context__, nil)) do
-      nil ->
+  defp subscriptions(assigns) do
+    context = e(assigns, :__context__, nil)
+
+    cond do
+      is_nil(current_user_id(context)) ->
         []
 
-      user_id ->
-        for subscription <- Bonfire.Social.Import.Subscriptions.list(user_id) do
+      e(assigns, :scope, nil) == :instance_wide ->
+        if Bonfire.Boundaries.can?(context, :block, :instance) == true,
+          do: Bonfire.Social.Import.Subscriptions.list_instance_wide(),
+          else: []
+
+      true ->
+        Bonfire.Social.Import.Subscriptions.list(current_user_id(context))
+    end
+  end
+
+  # the links kept in sync, as the page lists them: what to show in a row
+  defp kept_links(assigns) do
+    case subscriptions(assigns) do
+      [] ->
+        []
+
+      subscriptions ->
+        for subscription <- subscriptions do
           info = Bonfire.Social.Import.Subscriptions.data(subscription)
 
           %{
@@ -409,20 +443,30 @@ defmodule Bonfire.UI.Social.ImportLive do
   end
 
   # the booking site fields of the picker, sent as `booking_site[n]`, as `%{n => %{"booking_site" => value}}`
-  defp booking_sites(values) when is_map(values) do
+  defp booking_sites(values), do: per_staged(values, "booking_site")
+
+  # a picker field named `name[n]`, as `%{n => %{name => value}}`
+  defp per_staged(values, name) when is_map(values) do
     for {n, value} <- values,
         {n, ""} <- [Integer.parse(to_string(n))],
         is_binary(value),
         into: %{},
-        do: {n, %{"booking_site" => value}}
+        do: {n, %{name => value}}
   end
 
-  defp booking_sites(_), do: %{}
+  defp per_staged(_values, _name), do: %{}
+
+  # the picker's text fields and how often to check a kept link, one set for each staged source
+  defp picker_fields(params),
+    do:
+      Map.merge(
+        booking_sites(params["booking_site"]),
+        per_staged(params["interval"], "interval"),
+        fn _n, a, b -> Map.merge(a, b) end
+      )
 
   @doc "Whether a staged item starts ticked: when it can be imported, and its source is the best match of a detected link (or the link wasn't detected from, so there is only one)."
   def ticked?(staged, item), do: item.importable? and staged[:detected][:best?] != false
-
-  @instance_wide_types ~w(blocks ghosts silences)
 
   # a link pasted with no type: the sources that can read it are found and each staged, for the person to pick among
   def handle_event("import", %{"type" => type, "link" => link}, socket)
@@ -451,8 +495,7 @@ defmodule Bonfire.UI.Social.ImportLive do
       when is_binary(link) and link != "" do
     current_user_required!(socket)
 
-    if not is_nil(Bonfire.Common.Import.archive_source(type)) and
-         e(assigns(socket), :scope, nil) != :instance_wide do
+    if not is_nil(Bonfire.Common.Import.archive_source(type)) and stages_in_scope?(socket, type) do
       {:noreply,
        socket
        |> assign(
@@ -554,14 +597,17 @@ defmodule Bonfire.UI.Social.ImportLive do
   end
 
   # whether the picked type is a source that stages, so it can take a link instead of an upload; with no type picked, a link is read to find the type
+  # instance-wide, only a block list is imported, and a pasted link isn't read to find its type
   def link_tab?(type, scope) when is_binary(type) and type != "",
-    do: scope != :instance_wide and not is_nil(Bonfire.Common.Import.archive_source(type))
+    do:
+      (scope != :instance_wide or type in @instance_wide_types) and
+        not is_nil(Bonfire.Common.Import.archive_source(type))
 
   def link_tab?(type, scope) when type in [nil, ""], do: scope != :instance_wide
 
   def link_tab?(_type, _scope), do: false
 
-  @doc "Whether the picked type is a source that can only be staged from a link (see `Bonfire.Common.Import.link_only?/1`), so the page shows its link field alone, with no upload. Limitation: an instance-wide import has no link field, so it is never link-only here."
+  @doc "Whether the picked type is a source that can only be staged from a link (see `Bonfire.Common.Import.link_only?/1`), so the page shows its link field alone, with no upload. Limitation: an instance-wide import is only a block list, which can be uploaded too, so it is never link-only here."
   def link_only?(type, scope),
     do: scope != :instance_wide and Bonfire.Common.Import.link_only?(type)
 
@@ -592,6 +638,54 @@ defmodule Bonfire.UI.Social.ImportLive do
   #         __MODULE__,
   #         Bonfire.Files.LiveHandler
   #       )
+
+  @suggested_blocklists [
+    %{
+      name: "DNI",
+      link: "https://about.iftas.org/library/iftas-dni-list/",
+      by: "IFTAS",
+      by_link: "https://iftas.org/",
+      csv: "https://about.iftas.org/wp-content/uploads/2025/10/iftas-dni-latest.csv"
+    },
+    %{
+      name: "Garden Fence",
+      link: "https://github.com/gardenfence/blocklist",
+      by: "sunny.garden",
+      by_link: "https://sunny.garden/@gardenfence",
+      csv: "https://raw.githubusercontent.com/gardenfence/blocklist/main/gardenfence-mastodon.csv"
+    },
+    %{
+      name: "FediNuke",
+      link: "https://seirdy.one/posts/2023/05/02/fediverse-blocklists/",
+      by: "Seirdy",
+      by_link: "https://seirdy.one/",
+      csv: "https://seirdy.one/pb/FediNuke.txt"
+    },
+    %{
+      name: "Unified list (includes Seirdy, Garden Fence, IFTAS DNI...)",
+      link: "https://codeberg.org/oliphant/blocklists",
+      by: "Oliphant",
+      by_link: "https://oliphant.social/",
+      csv:
+        "https://codeberg.org/oliphant/blocklists/raw/branch/main/blocklists/mastodon/_unified_tier0_blocklist.csv"
+    },
+    %{
+      name: "The Bad Space (90% agreement)",
+      link: "https://tweaking.thebad.space/exports/",
+      by: "The Bad Space",
+      by_link: "https://tweaking.thebad.space/about",
+      csv: "https://tweaking.thebad.space/exports/mastodon/90"
+    },
+    %{name: "Fediseer", link: "https://fediseer.com/"}
+  ]
+
+  @doc """
+  The published blocklists the block list import suggests, each `%{name:, link:}` (the list's page), with `by:` and `by_link:` (who publishes it) when known, and `csv:`, the link of its file, when it has one the import can read (a Mastodon blocklist or a list of domains). One with `csv:` gets a button that fills in that link. Set by `[Bonfire.UI.Social.ImportLive, :suggested_blocklists]`, an empty list for none.
+
+  Limitation: the links are not checked here, so a list that moves its file needs its `csv:` updated.
+  """
+  def suggested_blocklists,
+    do: Bonfire.Common.Config.get([__MODULE__, :suggested_blocklists], @suggested_blocklists)
 
   def options_list(:instance_wide, :blocks, _),
     do: %{

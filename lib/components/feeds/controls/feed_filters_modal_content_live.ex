@@ -20,6 +20,13 @@ defmodule Bonfire.UI.Social.FeedFiltersModalContentLive do
     not_people: [:exclude_subjects],
     hashtags: [:tags],
     time_range: [:time_limit],
+    # only for hosts that list it (see `@host_only_sections`)
+    time_before: [:time_limit_before],
+    # also only for hosts that list them: who could see it, and which items to keep because of who took part
+    visibility: [:visibility],
+    exclude_interacted: [:exclude_interacted],
+    exclude_threads: [:exclude_threads],
+    exclude_followed_by: [:exclude_followed_by],
     # when things happen (eg. events), not when they were published
     happening: [:time_span, :happening_from, :happening_until],
     sort_order: [:sort_by, :sort_order],
@@ -29,6 +36,15 @@ defmodule Bonfire.UI.Social.FeedFiltersModalContentLive do
     subject_types: [:subject_types, :exclude_subject_types],
     circles: [:subject_circles, :exclude_subject_circles],
     save_preset: []
+  ]
+
+  # rows a host only gets by listing them in its `sections`: `sections/0` leaves them out, so feeds don't show them. `time_before` ("Older than") narrows to old things, which suits deleting them but not browsing a feed
+  @host_only_sections [
+    :time_before,
+    :visibility,
+    :exclude_interacted,
+    :exclude_threads,
+    :exclude_followed_by
   ]
 
   @doc "Optional heading rendered above the rows (eg. \"Refine\"); the Reset action sits on the same line."
@@ -44,6 +60,13 @@ defmodule Bonfire.UI.Social.FeedFiltersModalContentLive do
   prop media_types, :list, default: [:link, :image, :video, :audio, :research]
   prop feed_filters, :any, default: nil
 
+  @doc "The choices of the Origin row, from `:all` (anywhere), `:local` (this instance) and `:remote` (other instances), for a host that cannot offer them all (eg. a prune of remote posts has no use for `:local`). Limitation: it only hides choices; the host must still refuse the filters it cannot take."
+  prop origin_choices, :list, default: [:all, :local, :remote]
+
+  @doc "The choices of the \"Who could see it\" row that the host fixes (eg. `[:public]`): they stay shown and selected, the others are disabled, and `visibility_locked_reason` is shown as the reason. Limitation: it only locks the row; the host must still force the filter it fixes."
+  prop visibility_locked, :list, default: nil
+  prop visibility_locked_reason, :string, default: nil
+
   @doc "Whether the sort row offers sorting by when things happen even with no Happening filter, for a host that lists only things with dates (eg. the events page)."
   prop starts_sort, :boolean, default: false
 
@@ -54,10 +77,16 @@ defmodule Bonfire.UI.Social.FeedFiltersModalContentLive do
   @doc "The rows to show; all of them (see `sections/0`) when not given, which includes the rows extensions declare."
   prop sections, :list, default: nil
 
-  @doc "Available editor sections, so hosts can omit controls they already provide: the built-in rows, then the rows extensions declare (see `Bonfire.UI.Common.FeedFilterControlModule`)."
+  @doc """
+  Available editor sections, so hosts can omit controls they already provide: the built-in rows, then the rows extensions declare (see `Bonfire.UI.Common.FeedFilterControlModule`).
+
+  Limitations: the `:time_before` row ("Older than"), the `:visibility` row ("Who could see it") and the `:exclude_interacted`, `:exclude_threads` and `:exclude_followed_by` rows (what to keep because of who took part or who follows the author) are not in the list, so an editor given no `sections` doesn't show them. A host that wants them lists them in its own `sections`, eg. `sections() ++ [:time_before]`.
+  """
   # def sections, do: Keyword.keys(@filter_fields)
   def sections(controls \\ Bonfire.UI.Common.FeedFilterControlModule.controls()) do
-    Enum.uniq(Keyword.keys(@filter_fields) ++ Enum.map(controls, & &1.name))
+    Enum.uniq(
+      (Keyword.keys(@filter_fields) -- @host_only_sections) ++ Enum.map(controls, & &1.name)
+    )
   end
 
   data pending_filters, :map, default: nil
@@ -136,6 +165,49 @@ defmodule Bonfire.UI.Social.FeedFiltersModalContentLive do
   def handle_event("set_filter", %{"time_limit" => time_limit} = _attrs, socket) do
     {:noreply, update_pending(socket, :time_limit, Types.maybe_to_integer(time_limit))}
   end
+
+  # an empty or unknown choice means any age, which is no filter
+  def handle_event("set_filter", %{"time_limit_before" => days}, socket) do
+    {:noreply, update_pending(socket, :time_limit_before, Types.maybe_to_integer(days, nil))}
+  end
+
+  # a host that fixes the choices (`visibility_locked`) takes no change of them
+  def handle_event(
+        "set_filter",
+        %{"visibility" => _},
+        %{assigns: %{visibility_locked: [_ | _]}} = socket
+      ),
+      do: {:noreply, socket}
+
+  # each choice adds to or removes from the list, so several can be on at once; an unknown value changes nothing
+  def handle_event("set_filter", %{"visibility" => value}, socket) do
+    case Enum.find(visibility_options(), fn {v, _} -> to_string(v) == value end) do
+      nil ->
+        {:noreply, socket}
+
+      {choice, _} ->
+        {:noreply,
+         update_pending_fn(socket, fn filters ->
+           chosen = filters |> e(:visibility, []) |> List.wrap() |> Enum.map(&maybe_to_atom/1)
+
+           case Enum.reject(chosen, &(&1 == choice)) do
+             ^chosen -> Map.put(filters, :visibility, chosen ++ [choice])
+             [] -> Map.delete(filters, :visibility)
+             rest -> Map.put(filters, :visibility, rest)
+           end
+         end)}
+    end
+  end
+
+  # one choice of which people count; none (the "Nobody" button sends "none", as a button with an empty value sends no value at all) or an unknown one lifts the rule
+  def handle_event("set_filter", %{"exclude_interacted" => value}, socket),
+    do: {:noreply, put_keep_rule(socket, :exclude_interacted, value)}
+
+  def handle_event("set_filter", %{"exclude_threads" => value}, socket),
+    do: {:noreply, put_keep_rule(socket, :exclude_threads, value)}
+
+  def handle_event("set_filter", %{"exclude_followed_by" => value}, socket),
+    do: {:noreply, put_keep_rule(socket, :exclude_followed_by, value)}
 
   # by when things happen (eg. events start), earliest first, or latest first when the draft is about past things
   def handle_event("set_filter", %{"sort_by" => "starts_at"}, socket) do
@@ -378,6 +450,7 @@ defmodule Bonfire.UI.Social.FeedFiltersModalContentLive do
       key, acc when is_map_key(off_values, key) -> Map.put(acc, key, off_values[key])
       :origin, acc -> Map.put(acc, :origin, :all)
       :time_limit, acc -> Map.put(acc, :time_limit, 0)
+      :time_limit_before, acc -> Map.put(acc, :time_limit_before, nil)
       :sort_by, acc -> Map.put(acc, :sort_by, false)
       :sort_order, acc -> Map.put(acc, :sort_order, :desc)
       key, acc -> if is_list(applied[key]), do: Map.put(acc, key, []), else: acc
@@ -500,16 +573,20 @@ defmodule Bonfire.UI.Social.FeedFiltersModalContentLive do
     end
   end
 
-  @doc "Collapsed value for the origin row."
-  def origin_summary(filters) do
+  @doc "Collapsed value for the origin row. With `:local` not among the `choices` (a host that only deals with other instances), \"anywhere\" reads \"All other instances\"."
+  def origin_summary(filters, choices \\ [:all, :local, :remote]) do
     case e(filters, :origin, nil) do
-      origin when origin in [nil, :all] -> l("Anywhere")
+      origin when origin in [nil, :all] -> origin_all_label(choices)
       origin when origin in [:local, [:local]] -> l("This instance")
       origin when origin in [:remote, [:remote]] -> l("Other instances")
       domains when is_list(domains) -> summarise_list(domains, &to_string/1, 1)
-      _ -> l("Anywhere")
+      _ -> origin_all_label(choices)
     end
   end
+
+  @doc "The label of the origin choice that means every instance: \"Anywhere\", or \"All other instances\" when `:local` is not offered."
+  def origin_all_label(choices \\ [:all, :local, :remote]),
+    do: if(:local in choices, do: l("Anywhere"), else: l("All other instances"))
 
   @doc "Collapsed value for the people rows: first names, two shown then +N; or a count for exclusions."
   def people_summary(authors, :include) do
@@ -556,6 +633,70 @@ defmodule Bonfire.UI.Social.FeedFiltersModalContentLive do
           Bonfire.UI.Social.TimeControlLive.default_options(),
           fn {v, name} -> if v == days, do: name end
         ) || "#{days}d"
+    end
+  end
+
+  @doc "The choices of the \"Older than\" row, as `{days, label}`, with `nil` for any age. Limitations: fixed periods only; for another number of days set `time_limit_before` in the filters directly."
+  def time_before_options,
+    do: [
+      {nil, l("Any time")},
+      {7, l("1 week")},
+      {30, l("1 month")},
+      {180, l("6 months")},
+      {365, l("1 year")}
+    ]
+
+  @doc "Human-readable summary shown in the collapsed \"Older than\" section header."
+  def time_before_summary(filters) do
+    days = e(filters, :time_limit_before, nil)
+
+    Enum.find_value(time_before_options(), fn {v, name} -> if v == days, do: name end) ||
+      l("%{count} days", count: days)
+  end
+
+  @doc "The choices of the \"Who could see it\" row, as `{value, label}`. Limitations: several can be chosen at once, and none means any."
+  def visibility_options,
+    do: [
+      {:public, l("Public")},
+      {:local_instance_only, l("Local instance only")},
+      {:custom_boundaries, l("Other boundaries")}
+    ]
+
+  @doc "Whether a visibility choice is on in the filters."
+  def visibility_chosen?(filters, choice),
+    do: choice in (filters |> e(:visibility, []) |> List.wrap() |> Enum.map(&maybe_to_atom/1))
+
+  @doc "Human-readable summary shown in the collapsed \"Who could see it\" section header."
+  def visibility_summary(filters) do
+    case Enum.filter(visibility_options(), fn {v, _} -> visibility_chosen?(filters, v) end) do
+      [] -> l("Anyone")
+      chosen -> summarise_list(chosen, &elem(&1, 1), 1)
+    end
+  end
+
+  @doc "The choices of the \"keep\" rows, as `{value, label}`: whose part in an item keeps it. `nil` lifts the rule. Limitations: one choice only; \"Anyone\" is local and remote people together."
+  def keep_options,
+    do: [
+      {nil, l("Nobody")},
+      {:local, l("Local")},
+      {:remote, l("Remote")},
+      {:any, l("Anyone")}
+    ]
+
+  @doc "The choice a \"keep\" rule is on in the filters, or `nil` for none."
+  def keep_choice(filters, key),
+    do: filters |> e(key, nil) |> Bonfire.Social.Activities.origin_scope()
+
+  @doc "Human-readable summary shown in the collapsed header of a \"keep\" row."
+  def keep_summary(filters, key) do
+    choice = keep_choice(filters, key)
+    Enum.find_value(keep_options(), fn {v, name} -> if v == choice, do: name end)
+  end
+
+  defp put_keep_rule(socket, key, value) do
+    case Enum.find(keep_options(), fn {v, _} -> v && to_string(v) == value end) do
+      nil -> update_pending_fn(socket, &Map.delete(&1, key))
+      {choice, _} -> update_pending(socket, key, [choice])
     end
   end
 
