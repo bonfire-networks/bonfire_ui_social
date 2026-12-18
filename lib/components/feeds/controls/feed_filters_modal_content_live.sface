@@ -28,7 +28,7 @@
       label={l("Origin")}
       label_id={"#{@id}_origin_label"}
       value_class="max-w-45"
-      active={!Bonfire.UI.Social.FeedFiltersModalContentLive.origin_matches?(@pending_filters, :all)}
+      active={Bonfire.UI.Social.FeedFiltersModalContentLive.section_active?(:origin, @pending_filters)}
       value={Bonfire.UI.Social.FeedFiltersModalContentLive.origin_summary(@pending_filters)}
     >
       <div class="pb-3 flex flex-col gap-2">
@@ -90,6 +90,7 @@
                   id={"#{@id}_instances"}
                   type="text"
                   name="instances_text"
+                  phx-debounce="500"
                   value={@pending_instances_text}
                   placeholder={l("mastodon.social, gancio.org")}
                   autocomplete="off"
@@ -194,7 +195,7 @@
       id={@id}
       name="circles"
       label={l("Filter by circles")}
-      active={List.wrap(e(@pending_filters, :subject_circles, [])) != []}
+      active={Bonfire.UI.Social.FeedFiltersModalContentLive.section_active?(:circles, @pending_filters)}
       value={Bonfire.UI.Social.FeedFiltersModalContentLive.circles_summary(@pending_filters)}
     >
       <div class="pb-3">
@@ -230,7 +231,7 @@
       name="hashtags"
       label={l("Hashtags")}
       value_class="max-w-45"
-      active={List.wrap(e(@pending_filters, :tags, [])) != []}
+      active={Bonfire.UI.Social.FeedFiltersModalContentLive.section_active?(:hashtags, @pending_filters)}
       value={Bonfire.UI.Social.FeedFiltersModalContentLive.hashtags_summary(@pending_filters)}
     >
       <form
@@ -245,6 +246,7 @@
           id={"#{@id}_tags"}
           type="text"
           name="tags_text"
+          phx-debounce="500"
           value={@pending_tags_text}
           placeholder={l("#bonfire #fediverse")}
           autocomplete="off"
@@ -266,7 +268,7 @@
       id={@id}
       name="time_range"
       label={l("Posted")}
-      active={e(@pending_filters, :time_limit, 0) not in [nil, 0]}
+      active={Bonfire.UI.Social.FeedFiltersModalContentLive.section_active?(:time_range, @pending_filters)}
       value={Bonfire.UI.Social.FeedFiltersModalContentLive.time_range_summary(@pending_filters)}
     >
       <div class="pb-3 flex flex-wrap gap-2">
@@ -296,6 +298,7 @@
       id={@id}
       name="happening"
       label={l("Happening")}
+      active={Bonfire.UI.Social.FeedFiltersModalContentLive.section_active?(:happening, @pending_filters)}
       value={Bonfire.UI.Social.FeedFiltersModalContentLive.happening_summary(@pending_filters)}
     >
       <div class="pb-3 flex flex-col gap-3">
@@ -349,7 +352,7 @@
       id={@id}
       name="sort_order"
       label={l("Sort order")}
-      active={e(@pending_filters, :sort_order, nil) == :asc or e(@pending_filters, :sort_by, nil) == :starts_at}
+      active={Bonfire.UI.Social.FeedFiltersModalContentLive.section_active?(:sort_order, @pending_filters)}
       value={Bonfire.UI.Social.FeedFiltersModalContentLive.sort_order_summary(@pending_filters)}
     >
       <div class="pb-3 flex flex-wrap gap-2">

@@ -100,22 +100,47 @@
           parent_id={"feed_filters_#{@feed_name}"}
           modal_assigns={Bonfire.UI.Social.FeedControlsLive.feed_filters_modal_assigns(assigns)}
           open_modal_wrapper_class="contents"
-          open_btn_wrapper_class="!w-auto ml-auto -mr-2 block rounded-selector focus-ring"
-          expander_wrapper_class="basis-full min-w-0"
-          open_btn_class="flex min-h-11 cursor-pointer items-center whitespace-nowrap rounded-selector px-2 text-sm text-muted transition-colors duration-150 ease-out hover:bg-fill hover:text-base-content motion-reduce:transition-none"
+          open_btn_wrapper_class="block w-full rounded-selector focus-ring"
+          expander_wrapper_class="basis-full min-w-0 order-first"
+          open_btn_class="-mx-2 flex min-h-11 cursor-pointer items-center rounded-selector px-2 text-sm text-muted transition-colors duration-150 ease-out hover:bg-fill hover:text-base-content motion-reduce:transition-none"
           caret_class="hidden"
         >
-          {!-- no caret: the label itself says which way the toggle goes --}
+          {!-- the opened rows sit above (`order-first`), so the toggle stays under the pointer --}
           <:open_btn :let={show: show}>
-            <span data-role="feed_advanced_filters">{if show, do: l("Hide filters"), else: l("More filters")}</span>
+            <span data-role="feed_advanced_filters" class="flex w-full items-center justify-between gap-3">
+              {#if show}
+                <span>{l("Fewer filters")}</span>
+                <#Icon iconify="ph:caret-up" class="size-3.5" />
+              {#else}
+                <span>{l("More filters")}</span>
+                <span class="flex items-center gap-2">
+                {#case Bonfire.UI.Social.WidgetCustomizeFeedLive.changed_count(
+                    @feed_filters,
+                    @default_filters || @default_preferences,
+                    Bonfire.UI.Social.WidgetCustomizeFeedLive.more_sections(@hide_filters, @top_sections),
+                    current_user_id(@__context__)
+                  )}
+                  {#match 0}
+                  {#match count}
+                    <span
+                      data-role="feed_advanced_filters_count"
+                      aria-hidden="true"
+                      class="rounded-full bg-fill-strong px-1.5 text-xs text-base-content"
+                    >{count}</span>
+                    <span class="sr-only">{lp("(%{count} in use)", "(%{count} in use)", count, count: count)}</span>
+                {/case}
+                  <#Icon iconify="ph:caret-down" class="size-3.5" />
+                </span>
+              {/if}
+            </span>
           </:open_btn>
           <:default>
             <StatefulComponent
               id={"feed_preferences_details_#{@feed_name}"}
               module={Bonfire.UI.Social.FeedFiltersModalContentLive}
               show_reset={false}
-              sections={((Bonfire.UI.Social.FeedFiltersModalContentLive.sections() -- [:sort_order, :save_preset]) --
-                 @hide_filters) -- @top_sections}
+              apply_on_change
+              sections={Bonfire.UI.Social.WidgetCustomizeFeedLive.more_sections(@hide_filters, @top_sections)}
               {...Bonfire.UI.Social.FeedControlsLive.feed_filters_modal_assigns(assigns)}
             />
           </:default>

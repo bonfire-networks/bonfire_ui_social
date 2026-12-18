@@ -25,10 +25,9 @@ defmodule Bonfire.UI.Social.FeedFiltersModal.Test do
     |> click_button("[data-role=open_modal]", "More filters")
   end
 
+  # "More filters" applies each change at once: this only waits for the feed to reload
   defp apply_filters(session) do
-    session
-    |> click_button("Apply filters")
-    |> wait_async()
+    wait_async(session)
   end
 
   test "user profiles do not receive feed preferences", %{conn: conn, other_user: user} do
@@ -69,7 +68,6 @@ defmodule Bonfire.UI.Social.FeedFiltersModal.Test do
       conn
       |> visit("/feed/my")
       |> open_filters_modal()
-      |> assert_has("button", text: "Apply filters")
       |> refute_has("summary", text: "Save as custom feed")
     end
   end
@@ -322,47 +320,7 @@ defmodule Bonfire.UI.Social.FeedFiltersModal.Test do
     end
   end
 
-  describe "modal state is local until Apply" do
-    test "toggling filters in modal does not reload feed", %{
-      conn: conn,
-      user: user
-    } do
-      fake_post!(user, "public", %{
-        post_content: %{html_body: "visible post"},
-        id: DatesTimes.past(2, :day) |> DatesTimes.generate_ulid()
-      })
-
-      conn
-      |> visit("/feed/local")
-      |> assert_has("[data-id=feed] article", text: "visible post")
-      |> open_filters_modal()
-      # Toggle a filter — feed should NOT change yet
-      |> click_button("Today")
-      |> assert_has("button.btn-primary", text: "Today")
-      |> assert_has("[data-id=feed] article", text: "visible post")
-      |> apply_filters()
-      |> refute_has("[data-id=feed] article", text: "visible post")
-    end
-  end
-
   describe "Reset all" do
-    test "header Reset discards pending edits even when applied filters already match defaults",
-         %{conn: conn} do
-      Process.put(Bonfire.Common.Config.keys_tree([Bonfire.UI.Social.FeedLive, :time_limit]), 30)
-
-      conn
-      |> visit("/feed/local")
-      |> wait_async()
-      |> click_button("Reset feed preferences")
-      |> open_filters_modal()
-      |> click_button("Today")
-      |> click_button("Reset feed preferences")
-      |> wait_async()
-      |> assert_has("[data-row=time_range] [data-role=row_value]", text: "This month")
-      |> apply_filters()
-      |> assert_has("[data-row=time_range] [data-role=row_value]", text: "This month")
-    end
-
     test "header Reset restores the configured time window and sort order", %{
       conn: conn,
       user: user
@@ -510,33 +468,6 @@ defmodule Bonfire.UI.Social.FeedFiltersModal.Test do
     end
   end
 
-  describe "advanced filters expander (customize-feed widget)" do
-    # The sidebar widget reveals the same filters editor inline (OpenExpanderLive)
-    # instead of in the modal singleton; the editor must only mount while expanded.
-    test "expands inline, stays open after apply, and unmounts on collapse", %{conn: conn} do
-      conn
-      |> visit("/feed/local")
-      |> wait_async()
-      # trigger row is there, but the (stateful) editor is not mounted yet
-      |> assert_has("[data-role=feed_advanced_filters]")
-      |> refute_has("button", text: "Apply filters")
-      # expanding mounts the editor inline
-      |> click_button("[data-role=open_modal]", "More filters")
-      |> assert_has("button[aria-expanded='true'] [data-role=feed_advanced_filters]")
-      |> assert_has("button", text: "Apply filters")
-      # applying reloads the feed but the expander stays open
-      |> click_button("Today")
-      |> apply_filters()
-      |> assert_has("button", text: "Apply filters")
-      # collapsing unmounts the editor again
-      |> click_button("[data-role=open_modal]", "Hide filters")
-      |> assert_has("button[aria-expanded='false'] [data-role=feed_advanced_filters]")
-      |> refute_has("button", text: "Apply filters")
-      |> click_button("[data-role=open_modal]", "More filters")
-      |> assert_has("[data-row=time_range] [data-role=row_value]", text: "Today")
-    end
-  end
-
   describe "collapsed section summaries" do
     test "Content types summary updates to '1 only' after isolating Articles", %{conn: conn} do
       conn
@@ -562,22 +493,20 @@ defmodule Bonfire.UI.Social.FeedFiltersModal.Test do
     end
   end
 
-  test "\"Nearby\" is on every feed, with a hint on what it shows; the radius is hidden until there is a location, with the button to detect it",
+  test "\"Nearby\" is on every feed, with no help paragraph; the radius is hidden until there is a location, with the button to detect it",
        %{conn: conn, user: user} do
     for path <- ["/feed/events", "/feed/local"] do
       conn
       |> visit(path)
       |> open_filters_modal()
       |> assert_has("[data-row=nearby] summary", text: "Nearby")
-      |> assert_has("[data-row=nearby]",
-        text:
-          "Where it is. Things with a place within this distance, plus online ones with no place, unless you turn that off."
-      )
+      # no help paragraph: the profile's note says where "nearby" is from
+      |> refute_has("[data-row=nearby]", text: "Where it is")
       |> assert_has("[data-row=nearby] input[name=place]")
       |> assert_has(
         "[data-row=nearby] button[data-role=detect_location][aria-label='Detect location']"
       )
-      |> refute_has("[data-row=nearby] select[name=radius]")
+      |> refute_has("[data-row=nearby] input[name=radius]")
       |> refute_has("[data-row=nearby] input[name=include_no_place][type=checkbox]")
     end
 
@@ -591,7 +520,7 @@ defmodule Bonfire.UI.Social.FeedFiltersModal.Test do
     conn
     |> visit("/feed/events")
     |> open_filters_modal()
-    |> assert_has("[data-row=nearby] select[name=radius]")
+    |> assert_has("[data-row=nearby] [data-role=nearby_radius] input[type=radio][name=radius]")
     |> assert_has("[data-row=nearby] input[name=include_no_place][type=checkbox]")
   end
 
@@ -661,6 +590,6 @@ defmodule Bonfire.UI.Social.FeedFiltersModal.Test do
       |> Phoenix.LiveViewTest.element("[data-row=nearby] form[phx-change]")
       |> Phoenix.LiveViewTest.render_change(%{"radius" => "10"})
     end)
-    |> assert_has("[data-row=nearby] [data-role=row_value]", text: "Within 10 km")
+    |> assert_has("[data-row=nearby] [data-role=row_value]", text: "10 km")
   end
 end

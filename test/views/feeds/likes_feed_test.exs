@@ -127,7 +127,6 @@ defmodule Bonfire.UI.Social.Feeds.LikesFeed.Test do
       session
       |> click_button("[data-role=open_modal]", "More filters")
       |> fill_in("Hashtags", with: "noctilucent")
-      |> click_button("Apply filters")
       |> wait_async()
     end
 

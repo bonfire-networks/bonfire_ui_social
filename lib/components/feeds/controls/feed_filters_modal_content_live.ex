@@ -1,6 +1,6 @@
 defmodule Bonfire.UI.Social.FeedFiltersModalContentLive do
   @moduledoc """
-  Shared filter editor for feeds and search. Rows expand inline to edit their values; changes stay pending until Apply in both contexts.
+  Shared filter editor for feeds and search. Rows expand inline to edit their values; changes stay pending until Apply, unless the host sets `apply_on_change` (the customize-feed widget), where each applies at once.
 
   Extensions can add rows of their own for a filter they own (eg. geolocate's "Nearby"): a stateless component declared with `declare_feed_filter_control/2` (see `Bonfire.UI.Common.FeedFilterControlModule`), shown when the host's `sections` names it. Its events carry the extension's prefix and reach that extension's `LiveHandler` with this component's socket, which changes the draft through `put_pending/2`.
 
@@ -485,6 +485,55 @@ defmodule Bonfire.UI.Social.FeedFiltersModalContentLive do
 
   # --- Row value summaries (the collapsed state of each row) ---
 
+  @doc """
+  Whether a row narrows the feed, which its value shows (`Bonfire.UI.Common.FeedFilterRowLive`'s `active`). Rows that extensions declare are not known here, so they count as not narrowing. `viewer_id` keeps "Hide my own activities" out of "Not from people", as it is the same `exclude_subjects` list.
+
+      iex> Bonfire.UI.Social.FeedFiltersModalContentLive.section_active?(:hashtags, %{tags: ["art"]})
+      true
+      iex> Bonfire.UI.Social.FeedFiltersModalContentLive.section_active?(:happening, %{time_span: :upcoming})
+      true
+      iex> Bonfire.UI.Social.FeedFiltersModalContentLive.section_active?(:not_people, %{exclude_subjects: ["me"]}, "me")
+      false
+      iex> Bonfire.UI.Social.FeedFiltersModalContentLive.section_active?(:hide_own, %{exclude_subjects: ["me"]}, "me")
+      true
+      iex> Bonfire.UI.Social.FeedFiltersModalContentLive.section_active?(:nearby, %{nearby: 10})
+      false
+  """
+  def section_active?(section, filters, viewer_id \\ nil)
+  def section_active?(:origin, filters, _), do: !origin_matches?(filters, :all)
+  def section_active?(:from_people, filters, _), do: List.wrap(e(filters, :subjects, [])) != []
+
+  def section_active?(:not_people, filters, viewer_id),
+    do: List.wrap(e(filters, :exclude_subjects, [])) -- [viewer_id, to_string(viewer_id)] != []
+
+  def section_active?(:hide_own, filters, viewer_id),
+    do: not is_nil(viewer_id) and to_string(viewer_id) in Enum.map(List.wrap(e(filters, :exclude_subjects, [])), &to_string/1)
+
+  def section_active?(:circles, filters, _), do: List.wrap(e(filters, :subject_circles, [])) != []
+  def section_active?(:hashtags, filters, _), do: List.wrap(e(filters, :tags, [])) != []
+  def section_active?(:time_range, filters, _), do: e(filters, :time_limit, 0) not in [nil, 0]
+
+  def section_active?(:happening, filters, _),
+    do: Enum.any?([:time_span, :happening_from, :happening_until], &e(filters, &1, nil))
+
+  def section_active?(:sort_order, filters, _),
+    do: e(filters, :sort_order, nil) == :asc or e(filters, :sort_by, nil) == :starts_at
+
+  def section_active?(types, filters, _) when types in [:object_types, :activity_types, :media_types],
+    do: types_filtered?(filters, types)
+
+  def section_active?(_, _, _), do: false
+
+  @doc """
+  The filter keys a row edits, eg. to tell whether it differs from a feed's defaults. Rows that extensions declare are not known here, so they have none.
+
+      iex> Bonfire.UI.Social.FeedFiltersModalContentLive.section_fields(:happening)
+      [:time_span, :happening_from, :happening_until]
+      iex> Bonfire.UI.Social.FeedFiltersModalContentLive.section_fields(:nearby)
+      []
+  """
+  def section_fields(section), do: Keyword.get(@filter_fields, section, [])
+
   @doc "True when the current :origin filter matches the given option (`:all`, `:local`, `:remote`)."
   def origin_matches?(filters, :all), do: e(filters, :origin, nil) in [nil, :all]
   def origin_matches?(filters, origin), do: e(filters, :origin, nil) in [origin, [origin]]
@@ -687,9 +736,9 @@ defmodule Bonfire.UI.Social.FeedFiltersModalContentLive do
   defp happening_filters(_, _socket),
     do: %{time_span: nil, happening_from: nil, happening_until: nil}
 
-  # the browser's time zone (sent when the socket connects), else UTC
+  @doc "The viewer's time zone: the browser's (sent when the socket connects), else UTC. Public for the events page's calendar (`Bonfire.Gatherings.Web.WidgetEventsCalendarLive`), so a day there is the same day as here."
   # TODO: a saved time zone setting (instance default and user choice) as a fallback, or to override the browser's; nothing stores one yet
-  defp viewer_time_zone(socket) do
+  def viewer_time_zone(socket) do
     e(socket.assigns, :__context__, :client_timezone, nil) ||
       e(socket.assigns, :client_timezone, nil) ||
       "Etc/UTC"
@@ -724,13 +773,17 @@ defmodule Bonfire.UI.Social.FeedFiltersModalContentLive do
 
   defp update_pending_fn(socket, fun) do
     pending = socket.assigns[:pending_filters] || %{}
+    updated = fun.(pending)
 
     socket =
       socket
-      |> assign(:pending_filters, fun.(pending))
+      |> assign(:pending_filters, updated)
       |> assign_derived()
 
-    if socket.assigns[:apply_on_change], do: apply_pending(socket), else: socket
+    # the people pickers send their empty selection as they mount: applying it would reload the feed whenever "More filters" opens
+    if socket.assigns[:apply_on_change] and updated != pending,
+      do: apply_pending(socket),
+      else: socket
   end
 
   defp apply_pending(socket) do

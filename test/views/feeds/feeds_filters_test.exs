@@ -111,6 +111,23 @@ defmodule Bonfire.UI.Social.FeedsFilters.Test do
       |> assert_has("[data-toggle='boost'] [data-id='default'][aria-checked='true']")
     end
 
+    # a change applies at once, the toggle sits under the opened rows, and closed it counts the rows in use
+    test "More filters applies each change at once, and its toggle counts what is in use", %{} do
+      conn(user: fake_user!())
+      |> visit("/feed")
+      |> wait_async()
+      |> refute_has("[data-role=feed_advanced_filters_count]")
+      |> click_button("[data-role=open_modal]", "More filters")
+      |> assert_has("[data-role=feed_advanced_filters]", text: "Fewer filters")
+      |> refute_has("[data-id=widget_customize_feed] button", text: "Apply filters")
+      |> fill_in("Hashtags", with: "art")
+      |> wait_async()
+      |> assert_has("[data-row=hashtags] [data-role=row_active_dot]")
+      |> click_button("[data-role=open_modal]", "Fewer filters")
+      |> assert_has("[data-role=feed_advanced_filters]", text: "More filters")
+      |> assert_has("[data-role=feed_advanced_filters_count]", text: "1")
+    end
+
     @tag :todo
     # if this is desired?
     test "filters persist after navigation", %{} do
@@ -202,7 +219,6 @@ defmodule Bonfire.UI.Social.FeedsFilters.Test do
       |> wait_async()
       |> click_button("[data-role=open_modal]", "More filters")
       |> click_button("[data-toggle='boost'] button", "Only")
-      |> click_button("Apply filters")
       |> wait_async()
       |> assert_has_or_open_browser("[data-id=feed] [data-role=boosted_by]")
       |> assert_has("[data-id=feed] article", text: "default post")

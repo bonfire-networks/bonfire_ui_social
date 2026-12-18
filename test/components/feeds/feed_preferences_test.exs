@@ -2,9 +2,12 @@ defmodule Bonfire.UI.Social.FeedPreferencesTest do
   use ExUnit.Case, async: true
   @moduletag :ui
   doctest Bonfire.UI.Social.WidgetCustomizeFeedLive,
-    only: [order_filters: 2, preferences_changed?: 2]
+    only: [order_filters: 2, preferences_changed?: 2, changed_count: 4]
 
   doctest Bonfire.Social.Feeds.LiveHandler, only: [override_filters: 3]
+
+  doctest Bonfire.UI.Social.FeedFiltersModalContentLive,
+    only: [section_active?: 3, section_fields: 1]
 
   @widget Bonfire.UI.Social.WidgetCustomizeFeedLive
 

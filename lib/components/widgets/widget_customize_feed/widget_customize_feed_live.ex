@@ -21,6 +21,9 @@ defmodule Bonfire.UI.Social.WidgetCustomizeFeedLive do
   @doc "Sections of the \"More filters\" editor (`FeedFiltersModalContentLive.sections/0`) to show above it instead, as the same rows, eg. `[:happening, :nearby]` on a page of events. They apply as soon as they change, as the sort and the switches do, and are not in \"More filters\" too. Keys in `hide_filters` stay hidden"
   prop top_sections, :list, default: []
 
+  @doc "The filters the feed starts with, when the host knows them (eg. a page of events, whose `feed_filters` change with each apply), for the count on \"More filters\" (`changed_count/4`). Without it, the first filters the feed sends (`default_preferences`), as its first props are only a stub."
+  prop default_filters, :any, default: nil
+
   @doc "The media types the media row offers (see `Bonfire.UI.Social.FeedFiltersModalContentLive`'s `media_types`), eg. `[:image, :video, :audio, :document]` for a list of one's own files, where links don't apply; its default when not given"
   prop media_types, :list, default: nil
 
@@ -98,6 +101,59 @@ defmodule Bonfire.UI.Social.WidgetCustomizeFeedLive do
           )
         end
       )
+  end
+
+  @doc "The editor rows under \"More filters\": all but the order (the Sort row above) and saving, those the host hides, and those it shows above (`top_sections`). One list for the expander and the count on its toggle."
+  def more_sections(hide_filters, top_sections) do
+    ((Bonfire.UI.Social.FeedFiltersModalContentLive.sections() -- [:sort_order, :save_preset]) --
+       List.wrap(hide_filters)) -- List.wrap(top_sections)
+  end
+
+  @doc """
+  How many of these rows differ from the feed's defaults, for the count on "More filters" (changed rows, not lit ones, so a feed's own default, eg. its time window, does not count). "Hide my own activities" and "Not from people" share `exclude_subjects`, so they are told apart by the viewer's id.
+
+      iex> Bonfire.UI.Social.WidgetCustomizeFeedLive.changed_count(%{time_limit: 30, tags: ["art"]}, %{time_limit: 30}, [:time_range, :hashtags])
+      1
+      iex> Bonfire.UI.Social.WidgetCustomizeFeedLive.changed_count(%{exclude_subjects: ["me"]}, %{}, [:hide_own, :not_people], "me")
+      1
+      iex> Bonfire.UI.Social.WidgetCustomizeFeedLive.changed_count(%{origin: :all}, %{}, [:origin])
+      0
+  """
+  def changed_count(filters, defaults, sections, viewer_id \\ nil),
+    do: Enum.count(sections, &section_changed?(&1, filters, defaults || %{}, viewer_id))
+
+  defp section_changed?(:hide_own, filters, defaults, viewer_id) do
+    active? = &Bonfire.UI.Social.FeedFiltersModalContentLive.section_active?(:hide_own, &1, viewer_id)
+    active?.(filters) != active?.(defaults)
+  end
+
+  defp section_changed?(:not_people, filters, defaults, viewer_id) do
+    others = &(List.wrap(e(&1, :exclude_subjects, [])) -- [viewer_id, to_string(viewer_id)])
+
+    not Bonfire.Social.Feeds.LiveHandler.filter_value_matches?(others.(filters), others.(defaults))
+  end
+
+  # a row off in both counts as unchanged whatever it stores, eg. "Anywhere" is `origin: :all` where the default has none
+  defp section_changed?(section, filters, defaults, viewer_id) do
+    active? = &Bonfire.UI.Social.FeedFiltersModalContentLive.section_active?(section, &1, viewer_id)
+
+    case {active?.(filters), active?.(defaults)} do
+      {false, false} ->
+        false
+
+      {same, same} ->
+        section
+        |> Bonfire.UI.Social.FeedFiltersModalContentLive.section_fields()
+        |> Enum.any?(fn key ->
+          not Bonfire.Social.Feeds.LiveHandler.filter_value_matches?(
+            e(filters, key, nil),
+            e(defaults, key, nil)
+          )
+        end)
+
+      _ ->
+        true
+    end
   end
 
   @doc "Order choices supported by the feed loader, independent of content filters. With the feed's `filters`, it also offers the order of the dates things happen on (eg. events) when there is a Happening filter or the feed is of events only: things without dates have no start to sort by."
