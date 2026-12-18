@@ -223,7 +223,28 @@ defmodule Bonfire.Social.Objects.LiveHandler do
     # the activity's `:with_object_peered`); no-op when already loaded
     object = repo().maybe_preload(object, :peered)
 
-    init_object_activity_assigns(object, activity, socket)
+    case guest_redirect_to_origin(object, socket) do
+      nil -> init_object_activity_assigns(object, activity, socket)
+      url -> maybe_deferred_redirect(socket, url, type: :maybe_external)
+    end
+  end
+
+  # A logged-out visitor (or a crawler) to a remote object goes to it at its origin, as for remote profiles, rather than have this instance render someone else's post for them (and its link-preview card); signed-in users see it here, where they can interact with it. Reads the preloaded `:peered`, so no query. Not when the canonical URI is this very page, which would redirect to itself.
+  # Limit: a remote post whose origin is down is then a dead link for them; signing in shows it here.
+  defp guest_redirect_to_origin(object, socket) do
+    with nil <- current_user_id(socket),
+         url when is_binary(url) <- e(object, :peered, :canonical_uri, nil),
+         true <- url != normalised_current_url(socket) do
+      url
+    else
+      _ -> nil
+    end
+  end
+
+  defp normalised_current_url(socket) do
+    current_url(socket)
+    |> String.trim("#")
+    |> String.replace_trailing("/index.html", "")
   end
 
   defp init_object_activity_assigns(object, activity, socket) do
@@ -470,9 +491,7 @@ defmodule Bonfire.Social.Objects.LiveHandler do
     debug(id, "not found")
 
     current_url =
-      current_url(socket)
-      |> String.trim("#")
-      |> String.replace_trailing("/index.html", "")
+      normalised_current_url(socket)
       |> debug("current_url")
 
     uid = uid(id)

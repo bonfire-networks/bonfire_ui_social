@@ -155,6 +155,13 @@ Combined object display with thread:
 />
 ```
 
+### Object pages for logged-out visitors
+Pages that load an object through `Bonfire.Social.Objects.LiveHandler.load_object_assigns/1` (`/post/:id` and its `/reply/` routes, `/discussion/:id`, `/post/:id/history`) send a logged-out visitor, or a crawler, to a remote object's page at its origin, as remote profiles do. Signed-in users see it here, where they can interact with it. The check reads the object's preloaded `:peered`, so it costs no query, and it does not redirect when the canonical URI is the current page.
+
+Limit: when the origin is down, a logged-out visitor gets a dead link. Alternative: signing in shows the copy here.
+
+Link-preview cards (`og:image`, `Bonfire.UI.Common.SEOImage.generate_path/6`) are only generated for local posts.
+
 ## Stream Management
 
 FeedLive and ThreadLive use LiveView streams for efficient list management:

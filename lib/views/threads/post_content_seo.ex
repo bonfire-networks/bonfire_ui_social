@@ -47,30 +47,37 @@ defimpl SEO.OpenGraph.Build, for: Bonfire.Data.Social.PostContent do
           section: "Posts"
           # tag: post_content.tags
         ),
-      #  TODO: do not generate image for non-public posts
+      #  a card only for a local post: a remote one has its own at its origin, and crawlers walking federated threads would otherwise have us render one for every remote post they reach. Public needs no check: SEO is only built for a logged-out visitor's page, which only loads when guests may read the post
       image:
-        Bonfire.UI.Common.SEOImage.absolute_url(
-          Bonfire.UI.Common.SEOImage.generate_path(
-            Enums.id(post_content),
-            Enums.id(creator),
-            title,
-            description || e(post_content, :html_body, nil),
-            author,
-            Path.absname(
-              String.trim_leading(
-                from_ok(Media.thumbnail_url(first_media)) ||
-                  from_ok(Media.media_url(first_media)) || "",
-                "/"
-              )
+        if Bonfire.Social.is_local?(
+             e(post_content, :pointer, nil) ||
+               post_content
+           ) do
+          Bonfire.UI.Common.SEOImage.absolute_url(
+            Bonfire.UI.Common.SEOImage.generate_path(
+              Enums.id(post_content),
+              Enums.id(creator),
+              title,
+              description || e(post_content, :html_body, nil),
+              author,
+              card_overlay_path(first_media)
             )
           )
-        ),
+        end,
       # image: put_image(post_content),
       # url: Pages.page_path(post_content),
       # locale: "en_US",
       type: :article,
       description: description
     )
+  end
+
+  # the local file of the post's first media, to place on its card; nil when there is none, so the card is rendered once without an overlay
+  defp card_overlay_path(media) do
+    case from_ok(Media.thumbnail_url(media)) || from_ok(Media.media_url(media)) do
+      url when is_binary(url) and url != "" -> Path.absname(String.trim_leading(url, "/"))
+      _ -> nil
+    end
   end
 end
 
