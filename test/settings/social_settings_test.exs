@@ -918,6 +918,7 @@ defmodule Bonfire.UI.Social.SettingsTest do
       categories: [first, second | _]
     } do
       all = ConfigSettingsRegistry.search(term, :user)
+
       assert Enum.any?(all, &(ConfigSettingsRegistry.page_of(&1.category) == second)),
              "control: both categories are found"
 

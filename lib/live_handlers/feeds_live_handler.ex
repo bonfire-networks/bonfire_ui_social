@@ -82,8 +82,9 @@ defmodule Bonfire.Social.Feeds.LiveHandler do
   end
 
   def handle_event("fetch_replies", params, %{assigns: assigns} = socket) do
-    ActivityPub.Federator.Fetcher.fetch_replies(
-      [pointer: params["id"] || assigns[:post] || assigns[:object]],
+    fetch_with_ap_id_fallback(
+      :fetch_replies,
+      params["id"] || assigns[:post] || assigns[:object],
       user_id: current_user_id(assigns),
       # TODO: clean/document these?
       mode: :async,
@@ -101,8 +102,9 @@ defmodule Bonfire.Social.Feeds.LiveHandler do
   end
 
   def handle_event("fetch_thread", params, socket) do
-    ActivityPub.Federator.Fetcher.fetch_thread(
-      [pointer: params["id"] || assigns(socket)[:post] || assigns(socket)[:object]],
+    fetch_with_ap_id_fallback(
+      :fetch_thread,
+      params["id"] || assigns(socket)[:post] || assigns(socket)[:object],
       user_id: current_user_id(socket),
       # TODO: clean/document these?
       mode: :async,
@@ -1739,6 +1741,26 @@ defmodule Bonfire.Social.Feeds.LiveHandler do
     sort_order = e(filters, :sort_order, nil)
 
     sort_by in [nil, :date_created, "date_created"] and sort_order in [nil, :desc, "desc"]
+  end
+
+  # Asks the AP lib to `fetch_fun` (`:fetch_thread` or `:fetch_replies`) for the object's pointer. Only when that fails (eg. the AP lib's row of a remote object was pruned, so it cannot map the pointer to an AP id) is the AP id looked up on Bonfire's side (the `Peered` canonical URI), the object fetched again from it, and that used instead, so a held object costs no extra query. If no AP id is found, the first error is returned.
+  defp fetch_with_ap_id_fallback(fetch_fun, object_or_id, opts) do
+    case apply(ActivityPub.Federator.Fetcher, fetch_fun, [[pointer: object_or_id], opts]) do
+      {:error, _} = first_error ->
+        with id when is_binary(id) <- uid(object_or_id),
+             ap_id when is_binary(ap_id) <-
+               maybe_apply(Bonfire.Federate.ActivityPub.AdapterUtils, :get_object_ap_id, [
+                 %{id: id}
+               ]),
+             {:ok, object} <- ActivityPub.Federator.Fetcher.fetch_object_from_id(ap_id, opts) do
+          apply(ActivityPub.Federator.Fetcher, fetch_fun, [object, opts])
+        else
+          _ -> first_error
+        end
+
+      other ->
+        other
+    end
   end
 
   @doc """

@@ -39,6 +39,23 @@ defmodule Bonfire.UI.Social.Feeds.PubSub.Test do
     |> assert_has_or_open_browser("[data-id=object_body]", text: new_post_content, timeout: 3000)
   end
 
+  test "new public post appears in the public feed in real time", %{conn: conn, alice: alice} do
+    conn = visit(conn, "/feed/public")
+
+    new_post_content = "This is a live post in the public feed"
+
+    Task.start(fn ->
+      Posts.publish(
+        current_user: alice,
+        post_attrs: %{post_content: %{html_body: new_post_content}},
+        boundary: "public"
+      )
+    end)
+
+    conn
+    |> assert_has_or_open_browser("[data-id=object_body]", text: new_post_content, timeout: 3000)
+  end
+
   test "new post appears in a profile feed in real time", %{
     conn: conn,
     alice: alice
