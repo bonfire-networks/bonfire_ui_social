@@ -8,6 +8,13 @@ defmodule Bonfire.UI.Social.FeedsNavLive do
   declare_nav_component("Links to user's feeds", exclude_from_nav: false)
 
   def render(assigns) do
+    assigns
+    |> assign(links: links(assigns))
+    |> render_sface()
+  end
+
+  @doc "The Feeds link (to the default feed), and Bookmarks for a signed-in user who has that feed, each with whether it is the current page. Also the source of these two tiles in `Bonfire.UI.Common.NavTilesLive`."
+  def links(assigns) do
     current_user = current_user(assigns)
     available = FeedNavigation.list_presets(current_user: current_user)
 
@@ -38,25 +45,20 @@ defmodule Bonfire.UI.Social.FeedsNavLive do
       }
     ]
 
-    links =
-      if current_user &&
-           Enum.any?(available, fn {slug, _} -> to_string(slug) == "bookmarks" end) do
-        links ++
-          [
-            %{
-              id: "bookmarks",
-              href: FeedNavigation.build_path(:bookmarks),
-              label: l("Bookmarks"),
-              icon: "ph:bookmark-simple-fill",
-              active?: selected == "bookmarks"
-            }
-          ]
-      else
-        links
-      end
-
-    assigns
-    |> assign(links: links)
-    |> render_sface()
+    if current_user &&
+       Enum.any?(available, fn {slug, _} -> to_string(slug) == "bookmarks" end) do
+      links ++
+        [
+          %{
+            id: "bookmarks",
+            href: FeedNavigation.build_path(:bookmarks),
+            label: l("Bookmarks"),
+            icon: "ph:bookmark-simple-fill",
+            active?: selected == "bookmarks"
+          }
+        ]
+    else
+      links
+    end
   end
 end
