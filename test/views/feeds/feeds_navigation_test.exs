@@ -65,7 +65,7 @@ defmodule Bonfire.UI.Social.FeedsNavigation.Test do
         |> Phoenix.LiveViewTest.element("[data-row=happening] form[phx-change]")
         |> Phoenix.LiveViewTest.render_change(%{"happening" => "upcoming"})
       end)
-      |> click_button("Apply filters")
+      # the change applies at once; wait for the feed to reload
       |> wait_async()
       |> assert_has("select[name=feed_order] option[value=starts_at]", text: "Soonest first")
       |> PhoenixTest.select("Sort", option: "Soonest first")

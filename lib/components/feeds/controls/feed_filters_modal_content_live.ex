@@ -580,7 +580,12 @@ defmodule Bonfire.UI.Social.FeedFiltersModalContentLive do
     do: List.wrap(e(filters, :exclude_subjects, [])) -- [viewer_id, to_string(viewer_id)] != []
 
   def section_active?(:hide_own, filters, viewer_id),
-    do: not is_nil(viewer_id) and to_string(viewer_id) in Enum.map(List.wrap(e(filters, :exclude_subjects, [])), &to_string/1)
+    do:
+      not is_nil(viewer_id) and
+        to_string(viewer_id) in Enum.map(
+          List.wrap(e(filters, :exclude_subjects, [])),
+          &to_string/1
+        )
 
   def section_active?(:circles, filters, _), do: List.wrap(e(filters, :subject_circles, [])) != []
   def section_active?(:hashtags, filters, _), do: List.wrap(e(filters, :tags, [])) != []
@@ -592,8 +597,9 @@ defmodule Bonfire.UI.Social.FeedFiltersModalContentLive do
   def section_active?(:sort_order, filters, _),
     do: e(filters, :sort_order, nil) == :asc or e(filters, :sort_by, nil) == :starts_at
 
-  def section_active?(types, filters, _) when types in [:object_types, :activity_types, :media_types],
-    do: types_filtered?(filters, types)
+  def section_active?(types, filters, _)
+      when types in [:object_types, :activity_types, :media_types],
+      do: types_filtered?(filters, types)
 
   def section_active?(_, _, _), do: false
 

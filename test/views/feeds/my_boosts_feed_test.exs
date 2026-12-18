@@ -36,7 +36,7 @@ defmodule Bonfire.UI.Social.Feeds.MyBoostsFeedTest do
     session
     |> click_button("[data-role=open_modal]", "More filters")
     |> fill_in("Hashtags", with: "noctilucent")
-    |> click_button("Apply filters")
+    # "More filters" applies each change at once: this only waits for the feed to reload
     |> wait_async()
   end
 

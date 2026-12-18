@@ -114,21 +114,21 @@
               {#else}
                 <span>{l("More filters")}</span>
                 <span class="flex items-center gap-2">
-                {#case Bonfire.UI.Social.WidgetCustomizeFeedLive.changed_count(
-                    @feed_filters,
-                    @default_filters || @default_preferences,
-                    Bonfire.UI.Social.WidgetCustomizeFeedLive.more_sections(@hide_filters, @top_sections),
-                    current_user_id(@__context__)
-                  )}
-                  {#match 0}
-                  {#match count}
-                    <span
-                      data-role="feed_advanced_filters_count"
-                      aria-hidden="true"
-                      class="rounded-full bg-fill-strong px-1.5 text-xs text-base-content"
-                    >{count}</span>
-                    <span class="sr-only">{lp("(%{count} in use)", "(%{count} in use)", count, count: count)}</span>
-                {/case}
+                  {#case Bonfire.UI.Social.WidgetCustomizeFeedLive.changed_count(
+                      @feed_filters,
+                      @default_filters || @default_preferences,
+                      Bonfire.UI.Social.WidgetCustomizeFeedLive.more_sections(@hide_filters, @top_sections),
+                      current_user_id(@__context__)
+                    )}
+                    {#match 0}
+                    {#match count}
+                      <span
+                        data-role="feed_advanced_filters_count"
+                        aria-hidden="true"
+                        class="rounded-full bg-fill-strong px-1.5 text-xs text-base-content"
+                      >{count}</span>
+                      <span class="sr-only">{lp("(%{count} in use)", "(%{count} in use)", count, count: count)}</span>
+                  {/case}
                   <#Icon iconify="ph:caret-down" class="size-3.5" />
                 </span>
               {/if}

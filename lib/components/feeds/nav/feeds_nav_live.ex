@@ -46,7 +46,7 @@ defmodule Bonfire.UI.Social.FeedsNavLive do
     ]
 
     if current_user &&
-       Enum.any?(available, fn {slug, _} -> to_string(slug) == "bookmarks" end) do
+         Enum.any?(available, fn {slug, _} -> to_string(slug) == "bookmarks" end) do
       links ++
         [
           %{

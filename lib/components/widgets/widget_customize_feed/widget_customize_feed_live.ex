@@ -123,19 +123,25 @@ defmodule Bonfire.UI.Social.WidgetCustomizeFeedLive do
     do: Enum.count(sections, &section_changed?(&1, filters, defaults || %{}, viewer_id))
 
   defp section_changed?(:hide_own, filters, defaults, viewer_id) do
-    active? = &Bonfire.UI.Social.FeedFiltersModalContentLive.section_active?(:hide_own, &1, viewer_id)
+    active? =
+      &Bonfire.UI.Social.FeedFiltersModalContentLive.section_active?(:hide_own, &1, viewer_id)
+
     active?.(filters) != active?.(defaults)
   end
 
   defp section_changed?(:not_people, filters, defaults, viewer_id) do
     others = &(List.wrap(e(&1, :exclude_subjects, [])) -- [viewer_id, to_string(viewer_id)])
 
-    not Bonfire.Social.Feeds.LiveHandler.filter_value_matches?(others.(filters), others.(defaults))
+    not Bonfire.Social.Feeds.LiveHandler.filter_value_matches?(
+      others.(filters),
+      others.(defaults)
+    )
   end
 
   # a row off in both counts as unchanged whatever it stores, eg. "Anywhere" is `origin: :all` where the default has none
   defp section_changed?(section, filters, defaults, viewer_id) do
-    active? = &Bonfire.UI.Social.FeedFiltersModalContentLive.section_active?(section, &1, viewer_id)
+    active? =
+      &Bonfire.UI.Social.FeedFiltersModalContentLive.section_active?(section, &1, viewer_id)
 
     case {active?.(filters), active?.(defaults)} do
       {false, false} ->

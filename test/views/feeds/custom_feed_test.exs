@@ -70,7 +70,7 @@ defmodule Bonfire.UI.Social.CustomFeedTest do
     # Set time limit via the advanced-filters editor (expanded inline from the customize widget)
     |> click_button("[data-role=open_modal]", "More filters")
     |> click_button("Today")
-    |> click_button("Apply filters")
+    # a change applies at once; wait for the feed to reload
     |> wait_async()
 
     # The editor stays open after applying — save as preset directly
@@ -99,7 +99,7 @@ defmodule Bonfire.UI.Social.CustomFeedTest do
     # saving is offered once something differs from the defaults, so the filter change is what brings the form into the page rather than incidental setup
     |> click_button("[data-role=open_modal]", "More filters")
     |> click_button("Today")
-    |> click_button("Apply filters")
+    # a change applies at once; wait for the feed to reload
     |> wait_async()
     |> fill_in("Feed title", with: preset_name)
     |> click_button("Save feed")
