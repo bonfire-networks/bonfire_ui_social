@@ -8,16 +8,18 @@ defmodule Bonfire.UI.Social.PostContentSEOTest do
 
   describe "title/2" do
     test "uses the post title when present" do
-      assert PostContentSEO.title(%{title: "Hello world"}, "alice") == "Hello world"
+      # the real struct rather than a map, so that reading a field the schema doesn't have fails here
+      post = %Bonfire.Data.Social.PostContent{name: "Hello world"}
+      assert PostContentSEO.title(post, "alice") == "Hello world"
     end
 
     test "falls back to the thread name" do
-      post = %{title: nil, activity: %{replied: %{thread_named: %{name: "A thread"}}}}
+      post = %{name: nil, activity: %{replied: %{thread_named: %{name: "A thread"}}}}
       assert PostContentSEO.title(post, "alice") == "A thread"
     end
 
     test "falls back to `Post by {author}` for a plain post" do
-      assert PostContentSEO.title(%{title: nil}, "alice") =~ "alice"
+      assert PostContentSEO.title(%{name: nil}, "alice") =~ "alice"
     end
   end
 
