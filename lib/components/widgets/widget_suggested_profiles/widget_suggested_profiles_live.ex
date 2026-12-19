@@ -15,7 +15,14 @@ defmodule Bonfire.UI.Social.WidgetSuggestedProfilesLive do
   `Bonfire.Boundaries.Circles.list_suggested_profiles/0` so the widget and the Masto
   `/api/v2/suggestions` endpoint share one cache.
   """
-  def list_suggested_profiles, do: Bonfire.Boundaries.Circles.list_suggested_profiles()
+  def list_suggested_profiles(opts \\ []) do
+    Bonfire.Boundaries.Circles.list_suggested_profiles(
+      opts
+      # a failed load shows no profiles, instead of taking the page down
+      |> Keyword.put(:guard, true)
+      |> Keyword.put(:fallback, [])
+    )
+  end
 
   @doc "Busts the cache so a reload reflects edits to the circle (recomputed lazily on next read)."
   def handle_event("reset_suggested_profiles", _params, socket) do

@@ -29,6 +29,9 @@ defmodule Bonfire.UI.Social.WidgetPorchLive do
       opts
       |> Keyword.put(:cache_key, "widget_porch")
       |> Keyword.put_new(:expire, @cache_ttl)
+      # a failed load shows a quiet porch, instead of taking the page down
+      |> Keyword.put(:guard, true)
+      |> Keyword.put(:fallback, %{milestones: [], newcomers: []})
     )
   end
 
