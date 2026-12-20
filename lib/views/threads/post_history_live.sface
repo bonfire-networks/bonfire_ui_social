@@ -6,5 +6,9 @@
     remote_interaction_url={@remote_interaction_url}
   />
 {#else}
-  <Bonfire.UI.Social.VersionHistoryLive object={@object || @object_id} />
+  {#if @object}
+    <Bonfire.UI.Social.VersionHistoryLive object={@object} />
+  {#else}
+    {l("Not found")}
+  {/if}
 {/if}

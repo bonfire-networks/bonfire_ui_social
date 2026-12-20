@@ -1,6 +1,7 @@
 defmodule Bonfire.UI.Social.DiscussionLive do
   use Bonfire.UI.Common.Web, :surface_live_view
 
+  on_mount {Bonfire.UI.Common.LivePlugs.RequireUidParams, ["reply_id"]}
   on_mount {LivePlugs, [Bonfire.UI.Me.LivePlugs.LoadCurrentUser]}
 
   def mount(params, session, socket) do

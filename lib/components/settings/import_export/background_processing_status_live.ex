@@ -642,22 +642,95 @@ defmodule Bonfire.UI.Social.BackgroundProcessingStatusLive do
 
   defp format_errors(errors), do: extract_core_error(errors)
 
+  # Oban stores a job's failure as `"<Worker> failed with <inspected reason>"`: a cancel's code is read back from that text to write it out here
   defp extract_core_error(error) when is_binary(error) do
     case Regex.run(~r/failed with (.+)$/, error) do
-      [_, core_error] ->
-        core_error
-        |> String.trim_leading("{")
-        |> String.trim_trailing("}")
-        |> String.replace(":error, ", "")
-        |> String.replace("\"", "")
-        |> String.replace("\\n", "\n")
-        |> Types.maybe_to_atom()
-        |> Bonfire.Common.Errors.error_msg({:error, ...})
-
-      _ ->
-        error
+      [_, core_error] -> cancel_reason_msg(core_error) || legacy_error_msg(core_error)
+      _ -> error
     end
   end
 
   defp extract_core_error(error), do: inspect(error)
+
+  defp legacy_error_msg(core_error) do
+    core_error
+    |> String.trim_leading("{")
+    |> String.trim_trailing("}")
+    |> String.replace(":error, ", "")
+    |> String.replace("\"", "")
+    |> String.replace("\\n", "\n")
+    |> Types.maybe_to_atom()
+    |> Bonfire.Common.Errors.error_msg({:error, ...})
+  end
+
+  # a cancel's reason as Oban inspects it: a code (`{:cancel, :not_public}`), a code and its detail (`{:cancel, {:not_permitted, "..."}}`, eg. what was looked for, or the refusal's own message), or text written where it was made (`{:cancel, "..."}`)
+  defp cancel_reason_regex,
+    do:
+      ~r/^\{:cancel, (?::(?<code>\w+)|\{:(?<code_of_detail>\w+), "(?<detail>.*)"\}|"(?<text>.*)")\}$/
+
+  # the message for a cancelled job's reason, nil if the reason is not a cancel of one of those shapes
+  defp cancel_reason_msg(core_error) do
+    case Regex.named_captures(cancel_reason_regex(), core_error) do
+      %{"code" => code} when code != "" ->
+        cancel_reason(code) || code
+
+      %{"code_of_detail" => code, "detail" => detail} when code != "" ->
+        case cancel_reason(code) do
+          nil -> uninspect(detail)
+          msg -> "#{msg} (#{uninspect(detail)})"
+        end
+
+      %{"text" => text} when text != "" ->
+        uninspect(text)
+
+      _ ->
+        nil
+    end
+  end
+
+  # the escapes `inspect/1` adds to a string's quotes and newlines
+  defp uninspect(text), do: text |> String.replace(~S(\"), ~S(")) |> String.replace("\\n", "\n")
+
+  # why a federation job was cancelled, by the code its worker or the adapter cancelled it with (nil for a code with no message here, whose detail or the code itself is shown instead)
+  defp cancel_reason("skip"), do: l("Skipped")
+  defp cancel_reason("ignore"), do: l("Ignored")
+
+  defp cancel_reason("already_exists"),
+    do: l("Already received: the activity or object is stored here already")
+
+  defp cancel_reason("not_deleted"),
+    do: l("The origin still has the object, so the deletion could not be verified")
+
+  defp cancel_reason("not_found"),
+    do:
+      l(
+        "Not found: something the activity refers to is not held here, and its origin does not serve it"
+      )
+
+  defp cancel_reason("wrong_id_host"),
+    do: l("The remote document's id is not on the host it was served from, so it was refused")
+
+  defp cancel_reason("not_contained"),
+    do: l("The remote object's id is not on its owner's host, so it was refused")
+
+  defp cancel_reason("local_id_claimed"),
+    do: l("The remote document claims an id on this instance, so it was refused")
+
+  defp cancel_reason("owner_change_not_allowed"),
+    do: l("The update would change the object's owner, which is not allowed")
+
+  defp cancel_reason("not_in_also_known_as"),
+    do: l("The move was refused: its target does not list the origin as one of its aliases")
+
+  defp cancel_reason("nothing_to_undo"),
+    do: l("There is nothing to undo: the activity it undoes is not held here")
+
+  defp cancel_reason("not_public"), do: l("The boosted post is not public, so it was not boosted")
+  defp cancel_reason("remote_refused"), do: l("The remote instance refused the request")
+
+  defp cancel_reason("no_federation_module_match"),
+    do: l("Nothing on this instance handles this kind of activity")
+
+  defp cancel_reason("not_permitted"), do: l("Refused by the boundaries on this instance")
+  defp cancel_reason(_), do: nil
 end

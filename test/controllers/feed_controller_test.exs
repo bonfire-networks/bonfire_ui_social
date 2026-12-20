@@ -355,6 +355,47 @@ defmodule Bonfire.UI.Social.FeedControllerTest do
     assert Plug.Exception.status(error) == 404
   end
 
+  describe "a feed that is about one character" do
+    # `user_activities` is scoped by the character in the URL: with none, or none that exists, there is nothing to show, so a 404 before the feed is loaded
+    for format <- ["rss", "atom"] do
+      test "with no character in the #{format} URL is a 404, as a guest" do
+        assert error =
+                 assert_raise(Bonfire.Fail, fn ->
+                   get(conn(), "/feed/user_activities/feed.#{unquote(format)}")
+                 end)
+
+        assert Plug.Exception.status(error) == 404
+      end
+
+      test "with no character in the #{format} URL is a 404, signed in" do
+        account = fake_account!()
+        me = fake_user!(account)
+
+        assert error =
+                 assert_raise(Bonfire.Fail, fn ->
+                   get(
+                     conn(user: me, account: account),
+                     "/feed/user_activities/feed.#{unquote(format)}"
+                   )
+                 end)
+
+        assert Plug.Exception.status(error) == 404
+      end
+
+      test "of a character that does not exist, as #{format}, is a 404" do
+        assert error =
+                 assert_raise(Bonfire.Fail, fn ->
+                   get(
+                     conn(),
+                     "/feed/user_activities/no_such_character_here/feed.#{unquote(format)}"
+                   )
+                 end)
+
+        assert Plug.Exception.status(error) == 404
+      end
+    end
+  end
+
   describe "an `after` cursor in the URL" do
     setup do
       {:ok, post} =

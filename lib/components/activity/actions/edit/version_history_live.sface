@@ -14,6 +14,7 @@
       <StatelessComponent
         module={maybe_component(Bonfire.UI.Me.ProfileItemLive, @__context__)}
         show_controls={[]}
+        parent_id={"version_#{i}"}
         inline
         avatar_class="size-7 rounded-full"
         profile={e(diff, :editor, :profile, nil)}

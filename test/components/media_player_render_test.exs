@@ -39,6 +39,54 @@ defmodule Bonfire.UI.Social.Activity.MediaPlayerRenderTest do
     refute html =~ "autoplay"
   end
 
+  # a remote page's image tags can carry the image's alt text, which Unfurl nests under the image as a `%{"url", "alt"}` map
+  for {name, metadata} <- [
+        {"og:image", %{"other" => %{"og:image" => %{"url" => "IMG", "alt" => "A video"}}}},
+        {"og:image:url",
+         %{"other" => %{"og:image:url" => %{"url" => "IMG", "alt" => "A video"}}}},
+        {"apple-touch-icon",
+         %{"other" => %{"apple-touch-icon" => %{"url" => "IMG", "alt" => "A video"}}}},
+        {"msapplication-TileImage",
+         %{"other" => %{"msapplication-TileImage" => %{"url" => "IMG", "alt" => "A video"}}}},
+        {"oembed thumbnail_url",
+         %{"oembed" => %{"thumbnail_url" => %{"url" => "IMG", "alt" => "A video"}}}}
+      ] do
+    test "a direct video whose #{name} is an image with alt text renders its poster" do
+      img = "https://cdn.example/preview.jpg"
+
+      metadata =
+        Jason.encode!(unquote(Macro.escape(metadata)))
+        |> String.replace("IMG", img)
+        |> Jason.decode!()
+
+      html =
+        render_media(
+          media(
+            path: "https://peertube.example/static/clip.mp4",
+            media_type: "video/mp4",
+            metadata: metadata
+          )
+        )
+
+      assert html =~ "<video"
+      assert html =~ ~s(poster="#{img}")
+    end
+  end
+
+  test "a direct video with only image alt text and no url renders without a poster" do
+    html =
+      render_media(
+        media(
+          path: "https://peertube.example/static/clip.mp4",
+          media_type: "video/mp4",
+          metadata: %{"other" => %{"og:image" => %{"alt" => "A video"}}}
+        )
+      )
+
+    assert html =~ "<video"
+    refute html =~ "poster="
+  end
+
   test "an HLS (.m3u8) stream renders a vidstack <video> (so it can play inline)" do
     url = "https://peertube.example/static/streaming-playlists/hls/abc/master.m3u8"
     html = render_media(media(path: url, media_type: "application/x-mpegURL"))
