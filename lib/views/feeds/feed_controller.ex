@@ -89,7 +89,10 @@ defmodule Bonfire.UI.Social.FeedController do
           feed_name: feed_name,
           page_info: page_info,
           tag: opts[:tags],
-          subject_user: opts[:subject_user]
+          subject_user: opts[:subject_user],
+          # the feed's title and description in a feed reader
+          name: preset[:name],
+          description: preset[:description]
         }
         |> Enum.into(preset[:assigns] || %{})
 

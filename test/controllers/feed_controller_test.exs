@@ -25,6 +25,17 @@ defmodule Bonfire.UI.Social.FeedControllerTest do
     assert response(conn, 200) =~ "an atom feed entry"
   end
 
+  # a feed reader lists a subscribed feed by its title and shows its description, both from the feed's preset (here `:local`)
+  test "a named feed has its preset's name and description, in rss and atom" do
+    rss = conn() |> get("/feed/local/feed.rss") |> response(200)
+    assert rss =~ "<title>Local</title>"
+    assert rss =~ "<description>Posts and conversations from people on this server.</description>"
+
+    atom = conn() |> get("/feed/local/feed.atom") |> response(200)
+    assert atom =~ "<title>Local</title>"
+    assert atom =~ "<subtitle>Posts and conversations from people on this server.</subtitle>"
+  end
+
   for format <- ["rss", "atom"] do
     test "a person's #{format} feed holds their posts, and not somebody else's" do
       author = fake_user!()
