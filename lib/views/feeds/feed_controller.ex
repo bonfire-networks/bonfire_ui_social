@@ -62,9 +62,12 @@ defmodule Bonfire.UI.Social.FeedController do
     # |> debug("oopts")
 
     # the preset is looked up here only for the permission check and its `assigns`: `FeedLoader` looks it up again by name and merges its filters itself. Merging them in here handed it a `%FeedFilters{}`, which it takes as already prepared, so the URL's `by:` never became a subject filter and every feed showed everything
+    # a feed about one character with none in the URL is a not found; a feed that doesn't take `by:` is scoped to the character's own feeds; an `after` cursor that doesn't fit the feed is refused by `FeedLoader` as a 400 before any query
     with {:ok, preset} <- Feeds.feed_preset_if_permitted(feed_name, opts),
+         :ok <- Feeds.require_subject(preset, opts),
+         opts = Feeds.scope_to_subject_feeds(preset, opts),
          %{edges: activities, page_info: page_info} <-
-           load_feed(feed_name, opts) do
+           FeedLoader.feed(feed_name, param_filters(feed_name, opts), opts) do
       # the atom/rss views call `URIs.canonical_url/1` on the object and author, which needs
       # :peered (locality) and :shared_user (org vs person actor URL) — batch-preload here
       # (one query per assoc per page) rather than lazily per entry
@@ -89,7 +92,10 @@ defmodule Bonfire.UI.Social.FeedController do
           feed_name: feed_name,
           page_info: page_info,
           tag: opts[:tags],
-          subject_user: opts[:subject_user]
+          subject_user: opts[:subject_user],
+          # the feed's title and description in a feed reader
+          name: preset[:name],
+          description: preset[:description]
         }
         |> Enum.into(preset[:assigns] || %{})
 
@@ -97,25 +103,6 @@ defmodule Bonfire.UI.Social.FeedController do
     end
 
     # |> debug("result")
-  end
-
-  # an `after` cursor from the URL can be made under another sort, or be garbage from a crawler, and Paginator raises `ArgumentError` on both: that is the client's bad input, so a 400 rather than a 500. Only with a cursor, so any other `ArgumentError` still surfaces
-  defp load_feed(feed_name, opts) do
-    if cursor = opts[:after] do
-      try do
-        FeedLoader.feed(feed_name, param_filters(feed_name, opts), opts)
-      rescue
-        e in ArgumentError ->
-          warn(
-            cursor,
-            "could not paginate the feed with this `after` cursor: #{Exception.message(e)}"
-          )
-
-          raise Bonfire.Fail, :bad_request
-      end
-    else
-      FeedLoader.feed(feed_name, param_filters(feed_name, opts), opts)
-    end
   end
 
   defp build_feed_opts(params) do

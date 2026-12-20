@@ -1,6 +1,7 @@
 defmodule Bonfire.UI.Social.PostHistoryLive do
   use Bonfire.UI.Common.Web, :surface_live_view
 
+  on_mount {Bonfire.UI.Common.LivePlugs.RequireUidParams, ["id"]}
   on_mount {LivePlugs, [Bonfire.UI.Me.LivePlugs.LoadCurrentUser]}
 
   def mount(_params, _session, socket) do

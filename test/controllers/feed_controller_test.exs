@@ -25,6 +25,17 @@ defmodule Bonfire.UI.Social.FeedControllerTest do
     assert response(conn, 200) =~ "an atom feed entry"
   end
 
+  # a feed reader lists a subscribed feed by its title and shows its description, both from the feed's preset (here `:local`)
+  test "a named feed has its preset's name and description, in rss and atom" do
+    rss = conn() |> get("/feed/local/feed.rss") |> response(200)
+    assert rss =~ "<title>Local</title>"
+    assert rss =~ "<description>Posts and conversations from people on this server.</description>"
+
+    atom = conn() |> get("/feed/local/feed.atom") |> response(200)
+    assert atom =~ "<title>Local</title>"
+    assert atom =~ "<subtitle>Posts and conversations from people on this server.</subtitle>"
+  end
+
   for format <- ["rss", "atom"] do
     test "a person's #{format} feed holds their posts, and not somebody else's" do
       author = fake_user!()
@@ -342,6 +353,47 @@ defmodule Bonfire.UI.Social.FeedControllerTest do
              end)
 
     assert Plug.Exception.status(error) == 404
+  end
+
+  describe "a feed that is about one character" do
+    # `user_activities` is scoped by the character in the URL: with none, or none that exists, there is nothing to show, so a 404 before the feed is loaded
+    for format <- ["rss", "atom"] do
+      test "with no character in the #{format} URL is a 404, as a guest" do
+        assert error =
+                 assert_raise(Bonfire.Fail, fn ->
+                   get(conn(), "/feed/user_activities/feed.#{unquote(format)}")
+                 end)
+
+        assert Plug.Exception.status(error) == 404
+      end
+
+      test "with no character in the #{format} URL is a 404, signed in" do
+        account = fake_account!()
+        me = fake_user!(account)
+
+        assert error =
+                 assert_raise(Bonfire.Fail, fn ->
+                   get(
+                     conn(user: me, account: account),
+                     "/feed/user_activities/feed.#{unquote(format)}"
+                   )
+                 end)
+
+        assert Plug.Exception.status(error) == 404
+      end
+
+      test "of a character that does not exist, as #{format}, is a 404" do
+        assert error =
+                 assert_raise(Bonfire.Fail, fn ->
+                   get(
+                     conn(),
+                     "/feed/user_activities/no_such_character_here/feed.#{unquote(format)}"
+                   )
+                 end)
+
+        assert Plug.Exception.status(error) == 404
+      end
+    end
   end
 
   describe "an `after` cursor in the URL" do

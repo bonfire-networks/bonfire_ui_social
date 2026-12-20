@@ -468,7 +468,7 @@ defmodule Bonfire.UI.Social.Activity.MediaLive do
 
   defp is_domain_verified?(actor, article_url) do
     article_domain = URI.parse(article_url).host
-    allowed_domains = actor.data["attributionDomains"] || []
+    allowed_domains = attribution_domains(actor.data["attributionDomains"])
 
     cond do
       # If user has configured allowlist, check it
@@ -481,6 +481,11 @@ defmodule Bonfire.UI.Social.Activity.MediaLive do
         article_domain == creator_domain
     end
   end
+
+  # a remote actor may publish a single domain as a string rather than a list
+  defp attribution_domains(domains) when is_list(domains), do: Enum.filter(domains, &is_binary/1)
+  defp attribution_domains(domain) when is_binary(domain), do: [domain]
+  defp attribution_domains(_), do: []
 
   def author_url(%{} = media) do
     (e(media, :metadata, "oembed", "author_url", nil) ||
