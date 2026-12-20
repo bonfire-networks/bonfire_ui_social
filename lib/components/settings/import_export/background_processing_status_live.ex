@@ -672,7 +672,7 @@ defmodule Bonfire.UI.Social.BackgroundProcessingStatusLive do
   defp cancel_reason_msg(core_error) do
     case Regex.named_captures(cancel_reason_regex(), core_error) do
       %{"code" => code} when code != "" ->
-        cancel_reason(code) || code
+        cancel_reason(code) || Bonfire.Fail.get_error_msg(code) || code
 
       %{"code_of_detail" => code, "detail" => detail} when code != "" ->
         case cancel_reason(code) do
@@ -691,7 +691,7 @@ defmodule Bonfire.UI.Social.BackgroundProcessingStatusLive do
   # the escapes `inspect/1` adds to a string's quotes and newlines
   defp uninspect(text), do: text |> String.replace(~S(\"), ~S(")) |> String.replace("\\n", "\n")
 
-  # why a federation job was cancelled, by the code its worker or the adapter cancelled it with (nil for a code with no message here, whose detail or the code itself is shown instead)
+  # why a federation job was cancelled, by the code its worker or the adapter cancelled it with. Nil for a code with no message here: a code with a detail then shows the detail alone (the adapter's detail is the `Bonfire.Fail`'s own message), and a code alone shows `Bonfire.Fail`'s message for it, else the code
   defp cancel_reason("skip"), do: l("Skipped")
   defp cancel_reason("ignore"), do: l("Ignored")
 

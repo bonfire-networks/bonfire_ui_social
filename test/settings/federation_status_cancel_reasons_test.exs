@@ -63,6 +63,23 @@ defmodule Bonfire.UI.Social.FederationStatusCancelReasonsTest do
     refute html =~ ":not_permitted"
   end
 
+  test "a job cancelled with a code that has no message here shows Bonfire.Fail's message for it",
+       %{conn: conn} do
+    cancelled_job({:cancel, :unknown_resource})
+
+    html = status_page(conn)
+
+    assert html =~ "Unknown resource."
+  end
+
+  test "a job cancelled with a code nothing knows shows the code", %{conn: conn} do
+    cancelled_job({:cancel, :some_code_with_no_message})
+
+    html = status_page(conn)
+
+    assert html =~ "some_code_with_no_message"
+  end
+
   test "a job cancelled with a reason stored as text shows the text", %{conn: conn} do
     cancelled_job({:cancel, "The Undo is not ours to apply"})
 
