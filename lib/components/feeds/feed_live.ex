@@ -125,6 +125,9 @@ defmodule Bonfire.UI.Social.FeedLive do
   prop time_limit_fixed, :boolean, default: false
   prop show_restricted, :boolean, default: true
 
+  @doc "Starts the DOM and component ids, for a feed that can share a page with another showing the same posts (eg. a widget). Fixed after the first render."
+  prop id_prefix, :string, default: nil
+
   slot bottom_or_empty_feed
 
   def mount(%Phoenix.LiveView.Socket{} = socket) do
@@ -133,8 +136,6 @@ defmodule Bonfire.UI.Social.FeedLive do
     {
       :ok,
       socket
-      |> stream_configure(:feed, dom_id: &stream_id("fa", &1))
-      |> stream(:feed, [])
       |> assign(cute_gif: maybe_cute_gif())
 
       #  temporary_assigns: [
@@ -152,10 +153,31 @@ defmodule Bonfire.UI.Social.FeedLive do
     }
   end
 
+  # not in `mount/1`, which doesn't get the props
+  defp init_stream(socket, id_prefix) do
+    socket
+    |> stream_configure(:feed, dom_id: &stream_id("#{id_prefix}fa", &1))
+    |> stream(:feed, [])
+  end
+
+  # so `LiveHandler.remove_activity/1` finds the prefixed copy
+  defp activity_component_id(entry, entry_id, id_prefix) do
+    activity_id = entry_id(entry)
+    component_id = ActivityLive.component_id(activity_id, "s_activity_#{entry_id}", id_prefix)
+
+    if id_prefix && activity_id,
+      do: ComponentID.register_alias(ActivityLive, activity_id, component_id)
+
+    component_id
+  end
+
+  defp entry_id(entry) do
+    id(entry) || e(entry, :activity, :id, nil) || e(entry, :object, :id, nil) ||
+      e(entry, :edge, :id, nil)
+  end
+
   defp stream_id(feed_id, entry) do
-    entry_id =
-      id(entry) || e(entry, :activity, :id, nil) || e(entry, :object, :id, nil) ||
-        e(entry, :edge, :id, nil)
+    entry_id = entry_id(entry)
 
     # Ensure we always have a deterministic ID, fallback to hash of entry content if no ID
     final_id =
@@ -179,6 +201,17 @@ defmodule Bonfire.UI.Social.FeedLive do
   defp get_activity(%{activity: %{id: _} = activity}), do: activity
   defp get_activity(%{edge: %{id: _} = activity}), do: activity
   defp get_activity(activity), do: activity
+
+  defp show_fresh_entries(component_id), do: JS.show(to: fresh_entries_selector(component_id))
+
+  @doc """
+  Only this feed's hidden entries, as another on the page has its own button. By a quoted attribute, as the id can hold a saved feed's name, which `#` can't match.
+
+      iex> Bonfire.UI.Social.FeedLive.fresh_entries_selector(~s(my "best"))
+      ~S([id="my \\"best\\"_stream"] .fresh_hidden)
+  """
+  def fresh_entries_selector(component_id),
+    do: "[id=#{Jason.encode!("#{component_id}_stream")}] .fresh_hidden"
 
   @doc "How many activities arrived via PubSub since the feed was last rendered from the top"
   def fresh_count(nil), do: 0
@@ -256,6 +289,9 @@ defmodule Bonfire.UI.Social.FeedLive do
     #   [curated: l("Curated"), local: l("Local"), fediverse: l("Remote")]
     # end
   end
+
+  def update(assigns, %{assigns: current} = socket) when not is_map_key(current, :streams),
+    do: update(assigns, init_stream(socket, assigns[:id_prefix]))
 
   # the filters modal applies its pending state via send_update (see
   # FeedFiltersModalContentLive.handle_event("apply", ...)), replacing lists wholesale
@@ -474,7 +510,7 @@ defmodule Bonfire.UI.Social.FeedLive do
         do: socket,
         else:
           push_event(socket, "js-exec-attr-event", %{
-            to: "#show_fresh",
+            to: "##{assigns(socket)[:id_prefix]}show_fresh",
             attr: "phx-show"
           })
 

@@ -37,7 +37,7 @@
     {!-- show a slim indicator here while filters reload the feed in place --}
     <div
       :if={@reloading}
-      id="feed_controls_wrapper"
+      id={"#{@id_prefix}feed_controls_wrapper"}
       class="flex items-center justify-center py-2"
       role="status"
     >
@@ -82,9 +82,9 @@
       >
         <button
           type="button"
-          id="show_fresh"
+          id={"#{@id_prefix}show_fresh"}
           @click="window.scrollTo({top: 0, behavior: 'smooth'})"
-          phx-click={JS.show(to: ".fresh_hidden")
+          phx-click={show_fresh_entries(@id)
           |> JS.push("show_fresh", target: @myself)
           |> JS.hide(
             time: 150,
@@ -119,7 +119,7 @@
 
       {#if is_map(@streams) and is_struct(@streams.feed)}
         <div
-          id={"feed_scroll_tracker_#{@feed_name || @feed_id || @id}"}
+          id={"#{@id_prefix}feed_scroll_tracker_#{@feed_name || @feed_id || @id}"}
           data-feed-name={@feed_name}
           data-resume-cursor={@resumed_from_marker}
           data-has-newer={to_string(not is_nil(LoadMoreLive.start_cursor(@newer_page_info)))}
@@ -132,7 +132,7 @@
           class="contents"
         >
           <div
-            id={"feed_newer_loading_#{@feed_name || @feed_id || @id}"}
+            id={"#{@id_prefix}feed_newer_loading_#{@feed_name || @feed_id || @id}"}
             data-id="feed_newer_loading"
             class="pointer-events-none sticky top-16 z-20 h-0 hidden max-w-full items-start justify-center px-4 break-normal feed-newer-loading:flex"
             role="status"
@@ -193,11 +193,7 @@
                         {/if}
                       {#match _}
                         <ActivityLive
-                          id={ActivityLive.component_id(
-                            id(entry) || e(entry, :activity, :id, nil) || e(entry, :object, :id, nil) ||
-                              e(entry, :edge, :id, nil),
-                            "s_activity_#{entry_id}"
-                          )}
+                          id={activity_component_id(entry, entry_id, @id_prefix)}
                           activity={get_activity(entry)}
                           custom_preview={e(@custom_preview, nil)}
                           custom_actions={custom_actions}
@@ -262,6 +258,7 @@
                                         do: final_end_cursor || previous_end_cursor}
                                     infinite_scroll={infinite_scroll}
                                     target={@myself}
+                                    dom_id_suffix={@id_prefix}
                                     entry_count={@feed_count}
                                     current_url={append_params_uri(
                                       @current_url || @__context__[:current_url],
@@ -333,7 +330,7 @@
                                               hide_guest_fallback={@hide_guest_fallback}
                                               label={l("Show older activities")}
                                               button_class="inline-flex min-h-11 items-center justify-center gap-2 rounded-selector border-0 bg-transparent px-3 py-2 text-sm font-medium text-primary cursor-pointer hover:bg-primary/5 after:content-['↓'] phx-click-loading:after:hidden phx-scroll-loading:after:hidden"
-                                              dom_id_suffix="show_older"
+                                              dom_id_suffix={"#{@id_prefix}show_older"}
                                               opts={%{"phx-value-time_limit" => 0}}
                                               hide_if_no_more
                                               current_url={@current_url}
@@ -413,7 +410,7 @@
           inert
           :hook="FeedJumpToTop"
           phx-target={@myself}
-          phx-click={JS.show(to: ".fresh_hidden") |> JS.push("jump_to_top", target: @myself)}
+          phx-click={show_fresh_entries(@id) |> JS.push("jump_to_top", target: @myself)}
           title={l("Back to the top of the feed")}
           class="btn btn-circle bg-base-100 border-hair border-divider shadow-lg translate-y-2 opacity-0 pointer-events-none transition duration-200 ease-out motion-reduce:transition-none feed-jump-visible:translate-y-0 feed-jump-visible:opacity-100 feed-jump-visible:pointer-events-auto"
         >

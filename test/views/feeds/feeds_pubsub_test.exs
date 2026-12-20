@@ -39,6 +39,57 @@ defmodule Bonfire.UI.Social.Feeds.PubSub.Test do
     |> assert_has_or_open_browser("[data-id=object_body]", text: new_post_content, timeout: 3000)
   end
 
+  test "a deleted post leaves the feed in real time", %{conn: conn, alice: alice} do
+    {:ok, post} =
+      Posts.publish(
+        current_user: alice,
+        post_attrs: %{post_content: %{html_body: "A post to remove"}},
+        boundary: "public"
+      )
+
+    session =
+      conn
+      |> visit("/feed/local")
+      |> assert_has("[data-id=object_body]", text: "A post to remove", timeout: 3000)
+
+    Bonfire.Social.LivePush.hide_live(Bonfire.Social.Feeds.named_feed_ids(:local), id(post))
+
+    refute_has(session, "[data-id=object_body]", text: "A post to remove", timeout: 3000)
+  end
+
+  describe "someone has the post open" do
+    setup %{conn: conn, alice: alice} do
+      {:ok, post} =
+        Posts.publish(
+          current_user: alice,
+          post_attrs: %{post_content: %{html_body: "A post being read"}},
+          boundary: "public"
+        )
+
+      session =
+        conn
+        |> visit("/post/#{id(post)}")
+        |> assert_has("[data-id=object_body]", text: "A post being read", timeout: 3000)
+
+      {:ok, post: post, session: session}
+    end
+
+    test "it stays when it only leaves one feed", %{post: post, session: session, alice: alice} do
+      feed_id = Bonfire.Social.Feeds.my_feed_id(:outbox, alice)
+      assert 1 = Bonfire.Social.FeedActivities.delete(feed_id: feed_id, id: id(post))
+
+      session
+      |> unwrap(&Phoenix.LiveViewTest.render/1)
+      |> assert_has("[data-id=object_body]", text: "A post being read")
+    end
+
+    test "it goes when it's deleted", %{post: post, session: session, alice: alice} do
+      {:ok, _} = Bonfire.Social.Objects.delete(post, current_user: alice)
+
+      refute_has(session, "[data-id=object_body]", text: "A post being read", timeout: 3000)
+    end
+  end
+
   test "new public post appears in the public feed in real time", %{conn: conn, alice: alice} do
     conn = visit(conn, "/feed/public")
 

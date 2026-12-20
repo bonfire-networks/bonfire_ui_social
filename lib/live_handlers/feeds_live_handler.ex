@@ -541,8 +541,8 @@ defmodule Bonfire.Social.Feeds.LiveHandler do
     {:noreply, socket}
   end
 
-  def handle_info({:hide_activity, activity}, socket) do
-    if socket_connected?(socket), do: remove_activity(activity)
+  def handle_info({:hide_activity, data}, socket) do
+    if socket_connected?(socket), do: remove_activity(data[:activity_id])
 
     {:noreply, socket}
   end
@@ -563,7 +563,13 @@ defmodule Bonfire.Social.Feeds.LiveHandler do
   end
 
   def remove_activity(activity) do
-    maybe_send_update(ActivityLive, ActivityLive.component_id(id(activity), nil),
+    activity_id = id(activity)
+    # its copies in feeds with an `id_prefix`
+    prefixed_ids = ComponentID.component_ids(ActivityLive, activity_id)
+
+    maybe_send_update(
+      ActivityLive,
+      [ActivityLive.component_id(activity_id, nil) | prefixed_ids],
       activity_remove: true
     )
   end
@@ -1779,13 +1785,15 @@ defmodule Bonfire.Social.Feeds.LiveHandler do
       reset_stream == true or opts[:paginate] != nil ->
         {opts, nil}
 
-      # after a reconnect, any date-sorted feed resumes from the post on screen; it comes from this same view, so custom filters don't matter
+      # after a reconnect, resume from the post on screen; it comes from this same view, so custom filters don't matter
       is_binary(rejoin_resume_cursor(opts, feed_atom)) and
-          chronological_desc_feed?(
+          resumable_by_id?(
             Map.merge(
               e(opts, :feed_filters, nil) || %{},
               feed_filters_only(feed_name_id_or_tuple)
-            )
+            ),
+            feed_atom,
+            opts
           ) ->
         rejoin_cursor = rejoin_resume_cursor(opts, feed_atom)
         debug(rejoin_cursor, "reading_pos: resuming :#{feed_atom} after a reconnect")
@@ -1809,7 +1817,7 @@ defmodule Bonfire.Social.Feeds.LiveHandler do
           )
 
         cursor =
-          if chronological_desc_feed?(filters) and
+          if resumable_by_id?(filters, feed_atom, opts) and
                not custom_filters_active?(filters, feed_atom, opts) do
             client_reading_position(opts, feed_name) ||
               if(user,
@@ -1828,6 +1836,21 @@ defmodule Bonfire.Social.Feeds.LiveHandler do
       true ->
         {opts, nil}
     end
+  end
+
+  # Whether a post's id is a full cursor: feeds ordered by each thread's latest activity also need that activity's id, which the browser doesn't have.
+  defp resumable_by_id?(filters, feed_atom, opts) do
+    # not `FeedLive.thread_grouped?/3`, which raises for a profile's feed (its `:by` is only in `filters`)
+    preset_filters = preset_canonical_filters(feed_atom, opts)
+
+    [sort_by, sort_order, grouped?] =
+      Enum.map(
+        [:sort_by, :sort_order, :dedup_by_thread],
+        &e(filters, &1, e(preset_filters, &1, nil))
+      )
+
+    chronological_desc_feed?(%{sort_by: sort_by, sort_order: sort_order}) and
+      not (grouped? == true and is_nil(sort_by))
   end
 
   # one page starting at the cursor itself, whatever its age

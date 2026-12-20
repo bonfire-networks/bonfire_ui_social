@@ -414,6 +414,77 @@ defmodule Bonfire.UI.Social.ReadingPositionsTest do
 
       assert {^opts, nil} = LiveHandler.maybe_apply_reading_position(:explore, opts, false)
     end
+
+    # these page by each thread's latest activity, so a post's id alone isn't a cursor the query accepts
+    test "starts a feed with one entry per thread from the top", %{me: me} do
+      on_screen = %{"recent_discussions" => cursor_id(), "my" => cursor_id()}
+
+      # grouped by its preset
+      opts = rejoin_opts(me, client_feed_resume: on_screen)
+
+      assert {^opts, nil} =
+               LiveHandler.maybe_apply_reading_position(:recent_discussions, opts, false)
+
+      # grouped by its filters, and with a saved position
+      Markers.save_reading_position(me, "my", cursor_id())
+
+      opts =
+        rejoin_opts(me,
+          client_feed_resume: on_screen,
+          enable_marker: true,
+          feed_filters: %{dedup_by_thread: true}
+        )
+
+      assert {^opts, nil} = LiveHandler.maybe_apply_reading_position(:my, opts, false)
+    end
+
+    # grouped, but sorted by each thread's own entry, so it pages by that entry's id
+    test "resumes a feed with one entry per thread when it's sorted by date", %{me: me} do
+      cursor = cursor_id()
+
+      opts =
+        rejoin_opts(me,
+          client_feed_resume: %{"recent_discussions" => cursor},
+          feed_filters: %{sort_by: :date_created}
+        )
+
+      assert {_opts, ^cursor} =
+               LiveHandler.maybe_apply_reading_position(:recent_discussions, opts, false)
+    end
+
+    # its preset needs a `:by`, which only the filters have
+    test "resumes a profile's feed", %{me: me} do
+      cursor = cursor_id()
+
+      opts = rejoin_opts(me, client_feed_resume: %{"user_activities" => cursor})
+
+      assert {_opts, ^cursor} =
+               LiveHandler.maybe_apply_reading_position(
+                 {:user_activities, %{by: me.id}},
+                 opts,
+                 false
+               )
+    end
+
+    test "starts a feed whose preset isn't sorted by date from the top", %{me: me} do
+      opts = rejoin_opts(me, client_feed_resume: %{"trending_discussions" => cursor_id()})
+
+      assert {^opts, nil} =
+               LiveHandler.maybe_apply_reading_position(:trending_discussions, opts, false)
+    end
+
+    test "resumes a discussions feed once it's ungrouped", %{me: me} do
+      cursor = cursor_id()
+
+      opts =
+        rejoin_opts(me,
+          client_feed_resume: %{"recent_discussions" => cursor},
+          feed_filters: %{dedup_by_thread: false}
+        )
+
+      assert {_opts, ^cursor} =
+               LiveHandler.maybe_apply_reading_position(:recent_discussions, opts, false)
+    end
   end
 
   describe "newer feed pagination" do
