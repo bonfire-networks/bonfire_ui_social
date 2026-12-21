@@ -63,6 +63,40 @@ defmodule Bonfire.UI.Social.FederationStatusCancelReasonsTest do
     refute html =~ ":not_permitted"
   end
 
+  test "a job cancelled as rejected shows the message for the code and what refused it", %{
+    conn: conn
+  } do
+    cancelled_job({:cancel, {:rejected, "activity from a blocked actor or instance"}})
+
+    html = status_page(conn)
+
+    assert html =~ "Refused by the federation rules of this instance"
+    assert html =~ "activity from a blocked actor or instance"
+    refute html =~ ":rejected"
+  end
+
+  test "a job cancelled as not allowed says the instance does not federate with the origin", %{
+    conn: conn
+  } do
+    cancelled_job({:cancel, :not_allowed})
+
+    html = status_page(conn)
+
+    assert html =~ "This instance does not federate with the origin"
+    refute html =~ ":not_allowed"
+  end
+
+  test "a job cancelled for having no recipient here shows the refusal's message", %{conn: conn} do
+    cancelled_job(
+      {:cancel, {:recipient_not_found, Bonfire.Fail.get_error_msg(:recipient_not_found)}}
+    )
+
+    html = status_page(conn)
+
+    assert html =~ "Could not find anyone here to send this to."
+    refute html =~ ":recipient_not_found"
+  end
+
   test "a job cancelled with a code that has no message here shows Bonfire.Fail's message for it",
        %{conn: conn} do
     cancelled_job({:cancel, :unknown_resource})
