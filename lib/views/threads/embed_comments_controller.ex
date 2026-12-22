@@ -32,7 +32,7 @@ defmodule Bonfire.UI.Social.EmbedCommentsController do
       |> Plug.Conn.put_resp_header("cache-control", "private, no-store")
       |> redirect(external: ap_id)
     else
-      _ -> send_resp(conn, 404, "Not found")
+      _ -> send_resp(conn, 404, "Not Found")
     end
   end
 
