@@ -29,14 +29,14 @@
                 <div
                   role="list"
                   data-role="widget-body"
-                  class="widget-rows [&>:first-child:has(>[hidden],[data-id=activity_not_visible][hidden])+*]:border-t-0"
+                  class="widget-rows"
                 >
                   {#for fp <- discussions}
                     {!-- a discussion the viewer may not see renders an empty `hidden` root; hide its card too. `py-2.5` is `widget-row`'s spacing without its flex row, which would squash the card --}
                     <div
                       id={"trending_discussion_#{card_id(fp)}"}
                       role="listitem"
-                      class="py-2.5 [&:has(>[hidden],[data-id=activity_not_visible][hidden])]:hidden"
+                      class="py-2.5 [&:has(>[hidden])]:hidden [.widget-rows>:first-child:has(>[hidden])+&]:border-t-0"
                     >
                       <Bonfire.UI.Social.ActivityLive
                         id={Bonfire.UI.Social.ActivityLive.component_id(card_id(fp), "trending_discussion", "trending_")}

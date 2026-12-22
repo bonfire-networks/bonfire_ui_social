@@ -295,7 +295,7 @@
                                             <div class="sr-only text-base-content">{l("Loading...")}</div>
                                           </div>
                                         {#elseif not is_integer(@feed_count) or @feed_count == 0}
-                                          <div data-id="empty-feed" class="flex items-center place-content-center">
+                                          <div data-id="empty-feed" class="empty-feed flex items-center place-content-center">
                                             <Bonfire.UI.Common.EmptyFeed
                                               feed_name={@feed_name}
                                               feedback_title={@feedback_title}

@@ -1243,7 +1243,7 @@ defmodule Bonfire.UI.Social.ActivityLive do
       <div
         :if={@reply_context? and e(@reply_to, :object, :id, nil) != @thread_id}
         data-role="thread_header"
-        class="flex items-center min-h-6"
+        class="thread-header flex items-center min-h-6"
       >
         {!-- plain anchor with `preview_activity_link` so the PreviewActivity hook
              opens the PreviewContent modal instead of navigating (real link as fallback) --}

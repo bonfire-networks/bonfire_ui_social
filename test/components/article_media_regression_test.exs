@@ -245,7 +245,7 @@ defmodule Bonfire.UI.Social.ArticleMediaRegressionTest do
         # the newest upload shows its alt text without Edit; Done, in the Edit button's place meanwhile, puts it back in the strip of thumbnails
         doc = LazyHTML.from_document(html)
         [done] = doc |> LazyHTML.query("[data-role=alt_done]") |> LazyHTML.attribute("phx-click")
-        assert done =~ "alt_done"
+        assert done =~ "alt-done"
         refute done =~ "expanded"
 
         # Edit and Collapse also close it, so it doesn't reopen on its own row after a collapse
@@ -253,7 +253,7 @@ defmodule Bonfire.UI.Social.ArticleMediaRegressionTest do
           doc |> LazyHTML.query("[data-role=upload_toggle]") |> LazyHTML.attribute("phx-click")
 
         assert toggle =~ "expanded"
-        assert toggle =~ "alt_done"
+        assert toggle =~ "alt-done"
 
         # one Done for the list, not one per upload
         assert doc
