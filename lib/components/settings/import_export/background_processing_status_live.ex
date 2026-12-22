@@ -672,7 +672,7 @@ defmodule Bonfire.UI.Social.BackgroundProcessingStatusLive do
   defp cancel_reason_msg(core_error) do
     case Regex.named_captures(cancel_reason_regex(), core_error) do
       %{"code" => code} when code != "" ->
-        cancel_reason(code) || code
+        cancel_reason(code) || Bonfire.Fail.get_error_msg(code) || code
 
       %{"code_of_detail" => code, "detail" => detail} when code != "" ->
         case cancel_reason(code) do
@@ -691,7 +691,7 @@ defmodule Bonfire.UI.Social.BackgroundProcessingStatusLive do
   # the escapes `inspect/1` adds to a string's quotes and newlines
   defp uninspect(text), do: text |> String.replace(~S(\"), ~S(")) |> String.replace("\\n", "\n")
 
-  # why a federation job was cancelled, by the code its worker or the adapter cancelled it with (nil for a code with no message here, whose detail or the code itself is shown instead)
+  # why a federation job was cancelled, by the code its worker or the adapter cancelled it with. Nil for a code with no message here: a code with a detail then shows the detail alone (the adapter's detail is the `Bonfire.Fail`'s own message), and a code alone shows `Bonfire.Fail`'s message for it, else the code
   defp cancel_reason("skip"), do: l("Skipped")
   defp cancel_reason("ignore"), do: l("Ignored")
 
@@ -726,11 +726,17 @@ defmodule Bonfire.UI.Social.BackgroundProcessingStatusLive do
     do: l("There is nothing to undo: the activity it undoes is not held here")
 
   defp cancel_reason("not_public"), do: l("The boosted post is not public, so it was not boosted")
+
+  defp cancel_reason("not_allowed"),
+    do: l("This instance does not federate with the origin, so the activity was refused")
+
   defp cancel_reason("remote_refused"), do: l("The remote instance refused the request")
 
   defp cancel_reason("no_federation_module_match"),
     do: l("Nothing on this instance handles this kind of activity")
 
   defp cancel_reason("not_permitted"), do: l("Refused by the boundaries on this instance")
+
+  defp cancel_reason("rejected"), do: l("Refused by the federation rules of this instance")
   defp cancel_reason(_), do: nil
 end
