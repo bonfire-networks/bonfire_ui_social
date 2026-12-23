@@ -9,6 +9,6 @@
   {#if @object}
     <Bonfire.UI.Social.VersionHistoryLive object={@object} />
   {#else}
-    {l("Not found")}
+    {l("Not Found")}
   {/if}
 {/if}

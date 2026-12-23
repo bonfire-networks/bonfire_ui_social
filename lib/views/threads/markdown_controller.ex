@@ -30,7 +30,7 @@ defmodule Bonfire.UI.Social.MarkdownController do
       {:error, :not_found} ->
         conn
         |> put_resp_content_type("text/markdown")
-        |> send_resp(404, "Not found")
+        |> send_resp(404, "Not Found")
 
       error ->
         error(error, "Could not load the object to render as markdown")
