@@ -1,0 +1,26 @@
+{#if @covered}
+  <button
+    type="button"
+    id={"#{@id}_cover"}
+    data-role="media_cover"
+    onclick={js_swap(@id, "hide")}
+    class="focus-ring focus-visible:-outline-offset-2! block h-full min-h-40 w-full min-w-56 cursor-pointer rounded-box bg-fill-strong type-meta text-subtle transition-colors hover:text-base-content"
+  >
+    <span class="flex flex-col items-center gap-1">
+      <#Icon iconify="ph:image" class="size-6" />
+      <span class="font-medium text-base-content">{@label || l("Sensitive content")}</span>
+      <span>{l("Show")}</span>
+    </span>
+  </button>
+  <div id={"#{@id}_media"} data-role="covered_media" class="relative hidden h-full w-full">
+    <#slot />
+    <button
+      type="button"
+      id={"#{@id}_hide"}
+      onclick={js_swap(@id, "cover")}
+      class={"btn btn-sm", @hide_class}
+    >{l("Hide")}</button>
+  </div>
+{#else}
+  <#slot />
+{/if}

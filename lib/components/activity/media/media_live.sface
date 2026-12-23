@@ -14,38 +14,41 @@
             {#case Bonfire.Files.Media.media_label_and_alt(m)}
               {#match media_label}
                 <article class="m-entry relative h-full w-full row-span-4 object-cover">
-                  <div
-                    class="absolute inset-0 backdrop-blur-sm bg-black/50 z-50 rounded-box"
-                    :if={@cw || Settings.get([Bonfire.UI.Social.Activity.MediaLive, :hide], false, @__context__)}
-                  />
                   <figure class="h-full">
-                    {#if String.starts_with?(m.media_type || "", "video") and not Bonfire.Files.Media.embed_type?(m)}
-                      <Bonfire.UI.Social.Activity.VideoLinkLive
-                        media={m}
-                        media_label={media_label}
-                        autoplay={@autoplay}
-                        muted={@muted || @cw || @showing_within == :flags}
-                        parent_id={deterministic_dom_id(__MODULE__, m, nil, @parent_id)}
-                      />
-                    {#else}
-                      {#if String.starts_with?(m.media_type || "", "audio") and not Bonfire.Files.Media.embed_type?(m)}
-                        <Bonfire.UI.Social.Activity.AudioLive
+                    <Bonfire.UI.Social.Activity.MediaCoverLive
+                      id={deterministic_dom_id("media_cover", id(m), nil, @parent_id)}
+                      covered={@covered?}
+                      label={@cover_label}
+                      hide_class="mt-2"
+                    >
+                      {#if String.starts_with?(m.media_type || "", "video") and not Bonfire.Files.Media.embed_type?(m)}
+                        <Bonfire.UI.Social.Activity.VideoLinkLive
                           media={m}
                           media_label={media_label}
                           autoplay={@autoplay}
-                          muted={@muted}
+                          muted={@muted || @cw || @showing_within == :flags}
                           parent_id={deterministic_dom_id(__MODULE__, m, nil, @parent_id)}
-                          showing_within={@showing_within}
                         />
                       {#else}
-                        <Bonfire.UI.Social.Activity.RemoteMediaLive
-                          id={deterministic_dom_id(__MODULE__, id(m), nil, @parent_id)}
-                          media={m}
-                          muted={@muted}
-                          autoplay={@autoplay}
-                        />
+                        {#if String.starts_with?(m.media_type || "", "audio") and not Bonfire.Files.Media.embed_type?(m)}
+                          <Bonfire.UI.Social.Activity.AudioLive
+                            media={m}
+                            media_label={media_label}
+                            autoplay={@autoplay}
+                            muted={@muted}
+                            parent_id={deterministic_dom_id(__MODULE__, m, nil, @parent_id)}
+                            showing_within={@showing_within}
+                          />
+                        {#else}
+                          <Bonfire.UI.Social.Activity.RemoteMediaLive
+                            id={deterministic_dom_id(__MODULE__, id(m), nil, @parent_id)}
+                            media={m}
+                            muted={@muted}
+                            autoplay={@autoplay}
+                          />
+                        {/if}
                       {/if}
-                    {/if}
+                    </Bonfire.UI.Social.Activity.MediaCoverLive>
                   </figure>
                 </article>
             {/case}
@@ -163,193 +166,139 @@
                       data-media={num_medias}
                     >
                       <figure style="width: 100%; height: 100%; position: relative;">
-                        {#if current_user_id(@__context__)}
-                          {#if @cw || @showing_within == :flags ||
-                              Settings.get([Bonfire.UI.Social.Activity.MediaLive, :hide], false, @__context__)}
-                            <div
-                              id={deterministic_dom_id("sensitive-content-overlay", id(m), "media", @parent_id)}
-                              class="w-full h-full"
-                            >
-                              <div class="absolute inset-0 flex items-center cursor-pointer place-content-center justify-center z-[60]">
-                                <button
-                                  phx-click={JS.hide(
-                                    to: "#" <> deterministic_dom_id("sensitive-content-overlay", id(m), "media", @parent_id),
-                                    transition: "fade-out"
-                                  )
-                                  |> JS.hide(
-                                    to: "#" <> deterministic_dom_id("sensitive-content-backdrop", id(m), "media", @parent_id),
-                                    transition: "fade-out"
-                                  )
-                                  |> JS.show(
-                                    to: "#" <> deterministic_dom_id("hide-sensitive-content", id(m), "media", @parent_id),
-                                    transition: "fade-in"
-                                  )}
-                                  class="btn z-50 btn-primary btn-sm"
-                                >
-                                  {l("Sensitive content")}
-                                </button>
-                              </div>
-                            </div>
-                            <div
-                              id={deterministic_dom_id("hide-sensitive-content", id(m), "media", @parent_id)}
-                              class="hidden"
-                            >
-                              <button
-                                phx-click={JS.show(
-                                  to: "#" <> deterministic_dom_id("sensitive-content-overlay", id(m), "media", @parent_id),
-                                  transition: "fade-out"
-                                )
-                                |> JS.show(
-                                  to: "#" <> deterministic_dom_id("sensitive-content-backdrop", id(m), "media", @parent_id),
-                                  transition: "fade-out"
-                                )
-                                |> JS.hide(
-                                  to: "#" <> deterministic_dom_id("hide-sensitive-content", id(m), "media", @parent_id),
-                                  transition: "fade-in"
-                                )}
-                                class="absolute top-3 right-3 btn z-50 btn-sm"
-                              >{l("Hide")}</button>
-                            </div>
-                            <div
-                              id={deterministic_dom_id("sensitive-content-backdrop", id(m), "media", @parent_id)}
-                              class="absolute inset-0 backdrop-blur-sm bg-black/50 z-40 cursor-pointer"
-                            />
-                          {/if}
-
-                          {#if is_gif?(m.path, m.media_type, m)}
-                            {#if is_video?(m.path, m.media_type)}
-                              <div class="w-full h-full bg-black [&_video]:w-full [&_video]:h-full [&_video]:object-contain [&_video]:rounded-none [&_video]:border-0">
-                                <Bonfire.UI.Social.Activity.RemoteMediaLive
-                                  id={deterministic_dom_id(__MODULE__, id(m), "gif", @parent_id)}
-                                  media={m}
-                                  image_css={[grayscale: @showing_within == :flags]}
-                                  parent_id={deterministic_dom_id(__MODULE__, m, nil, @parent_id)}
-                                />
-                              </div>
-                            {#else}
-                              <img
-                                src={Media.media_url(m)}
-                                class="gif-image w-full h-full object-cover"
-                                alt={Bonfire.Files.Media.media_alt(m)}
-                              />
-                            {/if}
-                            <div class="absolute top-2 right-2 bg-black/50 text-white px-2 py-1 rounded text-xs z-10">
-                              GIF
-                            </div>
-                          {#elseif is_video?(m.path, m.media_type)}
-                            <div class="w-full h-full bg-black [&_video]:w-full [&_video]:h-full [&_video]:object-contain [&_video]:rounded-none [&_video]:border-0 [&_iframe]:w-full [&_iframe]:h-full">
-                              <Bonfire.UI.Social.Activity.VideoLinkLive
-                                media={m}
-                                media_label={media_label}
-                                autoplay={@autoplay}
-                                muted={@muted || @cw || @showing_within == :flags}
-                                parent_id={deterministic_dom_id(__MODULE__, m, nil, @parent_id)}
-                              />
-                            </div>
-                          {#else}
-                            <button
-                              type="button"
-                              phx-click="open"
-                              phx-target={"#" <> deterministic_dom_id("media_carousel_modal", @parent_id)}
-                              onclick={"window.__carouselStartIndex = #{visual_index}; window.dispatchEvent(new CustomEvent('carousel-goto', {detail:{index:#{visual_index}}}))"}
-                              class="w-full h-full block"
-                            >
-                              <div class="relative h-full overflow-hidden w-full">
-                                {#case preview_img(m) || Media.media_url(m)}
-                                  {#match maybe_preview_img}
-                                    <LazyImage
-                                      parent_id={deterministic_dom_id(__MODULE__, id(m), "media", @parent_id)}
-                                      class={[
-                                        "!object-cover w-full h-full cursor-pointer",
-                                        grayscale: @showing_within == :flags
-                                      ]}
-                                      media={m}
-                                      alt={Bonfire.Files.Media.media_alt(m)}
-                                      src={maybe_preview_img}
-                                      disable_lazy={@disable_lazy}
-                                    />
-                                {/case}
-                                <figcaption class="sr-only">{media_label}</figcaption>
-                              </div>
-                            </button>
-                            <Bonfire.UI.Social.Activity.AltCaptionLive
-                              id={deterministic_dom_id(__MODULE__, m, "alt", @parent_id)}
-                              media_label={media_label}
-                              missing_alt={@mark_missing_alt and is_nil(Bonfire.Files.Media.media_alt(m, false))}
-                            />
-                          {/if}
-                        {#else}
-                          {#if is_gif?(m.path, m.media_type, m)}
-                            {#if is_video?(m.path, m.media_type)}
-                              <div class="w-full h-full bg-black [&_video]:w-full [&_video]:h-full [&_video]:object-contain [&_video]:rounded-none [&_video]:border-0">
-                                <Bonfire.UI.Social.Activity.RemoteMediaLive
-                                  id={deterministic_dom_id(__MODULE__, id(m), "gif", @parent_id)}
-                                  media={m}
-                                  image_css={[grayscale: @showing_within == :flags]}
-                                  parent_id={deterministic_dom_id(__MODULE__, m, nil, @parent_id)}
-                                />
-                              </div>
-                            {#else}
-                              <img
-                                src={Media.media_url(m)}
-                                class="gif-image w-full h-full object-cover"
-                                alt={Bonfire.Files.Media.media_alt(m)}
-                              />
-                            {/if}
-                            <Bonfire.UI.Social.Activity.AltCaptionLive
-                              id={deterministic_dom_id(__MODULE__, m, "alt", @parent_id)}
-                              media_label={media_label}
-                              missing_alt={@mark_missing_alt and is_nil(Bonfire.Files.Media.media_alt(m, false))}
-                            />
-                            <div class="absolute top-2 right-2 bg-black/50 text-white px-2 py-1 rounded text-xs z-10">
-                              GIF
-                            </div>
-                          {#elseif is_video?(m.path, m.media_type)}
-                            <div class="w-full h-full bg-black [&_video]:w-full [&_video]:h-full [&_video]:object-contain [&_video]:rounded-none [&_video]:border-0 [&_iframe]:w-full [&_iframe]:h-full">
-                              <Bonfire.UI.Social.Activity.VideoLinkLive
-                                media={m}
-                                media_label={media_label}
-                                autoplay={false}
-                                muted
-                                parent_id={deterministic_dom_id(__MODULE__, m, nil, @parent_id)}
-                              />
-                            </div>
-                          {#else}
-                            <a href={Media.media_url(m)} target="_blank" class="w-full h-full block">
-                              {#if @cw || @showing_within == :flags ||
-                                  Settings.get([Bonfire.UI.Social.Activity.MediaLive, :hide], false, @__context__)}
-                                <div class="absolute inset-0 flex items-center cursor-pointer place-content-center justify-center z-[60]">
-                                  <button class="btn btn-sm  normal-case btn-outline border-divider btn-active">{l("Media Hidden")}</button>
+                        <Bonfire.UI.Social.Activity.MediaCoverLive
+                          id={deterministic_dom_id("media_cover", id(m), nil, @parent_id)}
+                          covered={@covered?}
+                          label={@cover_label}
+                        >
+                          {#if current_user_id(@__context__)}
+                            {#if is_gif?(m.path, m.media_type, m)}
+                              {#if is_video?(m.path, m.media_type)}
+                                <div class="w-full h-full bg-black [&_video]:w-full [&_video]:h-full [&_video]:object-contain [&_video]:rounded-none [&_video]:border-0">
+                                  <Bonfire.UI.Social.Activity.RemoteMediaLive
+                                    id={deterministic_dom_id(__MODULE__, id(m), "gif", @parent_id)}
+                                    media={m}
+                                    image_css={[grayscale: @showing_within == :flags]}
+                                    parent_id={deterministic_dom_id(__MODULE__, m, nil, @parent_id)}
+                                  />
                                 </div>
-                                <div class="absolute inset-0 backdrop-blur-sm bg-black/50 z-40 cursor-pointer" />
+                              {#else}
+                                <img
+                                  src={Media.media_url(m)}
+                                  class="gif-image w-full h-full object-cover"
+                                  alt={Bonfire.Files.Media.media_alt(m)}
+                                />
                               {/if}
-
-                              {#case preview_img(m) || Media.media_url(m)}
-                                {#match maybe_preview_img}
-                                  {#if is_image?(maybe_preview_img)}
-                                    <LazyImage
-                                      parent_id={deterministic_dom_id(__MODULE__, id(m), "media", @parent_id)}
-                                      class="!object-cover w-full h-full cursor-pointer"
-                                      media={m}
-                                      alt={Bonfire.Files.Media.media_alt(m)}
-                                      src={maybe_preview_img}
-                                      disable_lazy={@disable_lazy}
-                                    />
-                                  {#else}
-                                    <div class="flex items-center rounded-l shrink-0 size-10 place-content-center">
-                                      <#Icon iconify="octicon:file-media-24" class="size-8 text-muted" />
-                                    </div>
-                                  {/if}
-                              {/case}
+                              <div class="absolute top-2 right-2 bg-black/50 text-white px-2 py-1 rounded text-xs z-10">
+                                GIF
+                              </div>
+                            {#elseif is_video?(m.path, m.media_type)}
+                              <div class="w-full h-full bg-black [&_video]:w-full [&_video]:h-full [&_video]:object-contain [&_video]:rounded-none [&_video]:border-0 [&_iframe]:w-full [&_iframe]:h-full">
+                                <Bonfire.UI.Social.Activity.VideoLinkLive
+                                  media={m}
+                                  media_label={media_label}
+                                  autoplay={@autoplay}
+                                  muted={@muted || @cw || @showing_within == :flags}
+                                  parent_id={deterministic_dom_id(__MODULE__, m, nil, @parent_id)}
+                                />
+                              </div>
+                            {#else}
+                              <button
+                                type="button"
+                                phx-click="open"
+                                phx-target={"#" <> deterministic_dom_id("media_carousel_modal", @parent_id)}
+                                onclick={"window.__carouselStartIndex = #{visual_index}; window.dispatchEvent(new CustomEvent('carousel-goto', {detail:{index:#{visual_index}}}))"}
+                                class="w-full h-full block"
+                              >
+                                <div class="relative h-full overflow-hidden w-full">
+                                  {#case preview_img(m) || Media.media_url(m)}
+                                    {#match maybe_preview_img}
+                                      <LazyImage
+                                        parent_id={deterministic_dom_id(__MODULE__, id(m), "media", @parent_id)}
+                                        class={[
+                                          "!object-cover w-full h-full cursor-pointer",
+                                          grayscale: @showing_within == :flags
+                                        ]}
+                                        media={m}
+                                        alt={Bonfire.Files.Media.media_alt(m)}
+                                        src={maybe_preview_img}
+                                        disable_lazy={@disable_lazy}
+                                      />
+                                  {/case}
+                                  <figcaption class="sr-only">{media_label}</figcaption>
+                                </div>
+                              </button>
                               <Bonfire.UI.Social.Activity.AltCaptionLive
                                 id={deterministic_dom_id(__MODULE__, m, "alt", @parent_id)}
                                 media_label={media_label}
                                 missing_alt={@mark_missing_alt and is_nil(Bonfire.Files.Media.media_alt(m, false))}
                               />
-                              <figcaption class="sr-only">{media_label}</figcaption>
-                            </a>
+                            {/if}
+                          {#else}
+                            {#if is_gif?(m.path, m.media_type, m)}
+                              {#if is_video?(m.path, m.media_type)}
+                                <div class="w-full h-full bg-black [&_video]:w-full [&_video]:h-full [&_video]:object-contain [&_video]:rounded-none [&_video]:border-0">
+                                  <Bonfire.UI.Social.Activity.RemoteMediaLive
+                                    id={deterministic_dom_id(__MODULE__, id(m), "gif", @parent_id)}
+                                    media={m}
+                                    image_css={[grayscale: @showing_within == :flags]}
+                                    parent_id={deterministic_dom_id(__MODULE__, m, nil, @parent_id)}
+                                  />
+                                </div>
+                              {#else}
+                                <img
+                                  src={Media.media_url(m)}
+                                  class="gif-image w-full h-full object-cover"
+                                  alt={Bonfire.Files.Media.media_alt(m)}
+                                />
+                              {/if}
+                              <Bonfire.UI.Social.Activity.AltCaptionLive
+                                id={deterministic_dom_id(__MODULE__, m, "alt", @parent_id)}
+                                media_label={media_label}
+                                missing_alt={@mark_missing_alt and is_nil(Bonfire.Files.Media.media_alt(m, false))}
+                              />
+                              <div class="absolute top-2 right-2 bg-black/50 text-white px-2 py-1 rounded text-xs z-10">
+                                GIF
+                              </div>
+                            {#elseif is_video?(m.path, m.media_type)}
+                              <div class="w-full h-full bg-black [&_video]:w-full [&_video]:h-full [&_video]:object-contain [&_video]:rounded-none [&_video]:border-0 [&_iframe]:w-full [&_iframe]:h-full">
+                                <Bonfire.UI.Social.Activity.VideoLinkLive
+                                  media={m}
+                                  media_label={media_label}
+                                  autoplay={false}
+                                  muted
+                                  parent_id={deterministic_dom_id(__MODULE__, m, nil, @parent_id)}
+                                />
+                              </div>
+                            {#else}
+                              <a href={Media.media_url(m)} target="_blank" class="w-full h-full block">
+                                {#case preview_img(m) || Media.media_url(m)}
+                                  {#match maybe_preview_img}
+                                    {#if is_image?(maybe_preview_img)}
+                                      <LazyImage
+                                        parent_id={deterministic_dom_id(__MODULE__, id(m), "media", @parent_id)}
+                                        class="!object-cover w-full h-full cursor-pointer"
+                                        media={m}
+                                        alt={Bonfire.Files.Media.media_alt(m)}
+                                        src={maybe_preview_img}
+                                        disable_lazy={@disable_lazy}
+                                      />
+                                    {#else}
+                                      <div class="flex items-center rounded-l shrink-0 size-10 place-content-center">
+                                        <#Icon iconify="octicon:file-media-24" class="size-8 text-muted" />
+                                      </div>
+                                    {/if}
+                                {/case}
+                                <Bonfire.UI.Social.Activity.AltCaptionLive
+                                  id={deterministic_dom_id(__MODULE__, m, "alt", @parent_id)}
+                                  media_label={media_label}
+                                  missing_alt={@mark_missing_alt and is_nil(Bonfire.Files.Media.media_alt(m, false))}
+                                />
+                                <figcaption class="sr-only">{media_label}</figcaption>
+                              </a>
+                            {/if}
                           {/if}
-                        {/if}
+                        </Bonfire.UI.Social.Activity.MediaCoverLive>
                       </figure>
                     </article>
                   </div>

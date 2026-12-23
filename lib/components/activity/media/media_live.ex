@@ -6,7 +6,7 @@ defmodule Bonfire.UI.Social.Activity.MediaLive do
     category: :safety_wellbeing,
     order: 2,
     name: l("Hide media"),
-    description: l("Blur all media in feeds and discussions (and click to reveal)"),
+    description: l("Cover all media in feeds and discussions (and click to reveal)"),
     scopes: [:user, :instance],
     type: :boolean,
     default: false
@@ -26,6 +26,10 @@ defmodule Bonfire.UI.Social.Activity.MediaLive do
   prop media_text_up_font?, :boolean, default: false
 
   prop cw, :any, default: nil
+
+  # the content warning's Show opens this media, so `cw` adds no cover ("Hide media" and flags still do)
+  prop behind_warning, :boolean, default: false
+
   prop muted, :boolean, default: false
   prop autoplay, :any, default: nil
 
@@ -169,9 +173,26 @@ defmodule Bonfire.UI.Social.Activity.MediaLive do
           other
       end
 
+    cw = assigns[:cw]
+    sensitive? = (!!cw and !assigns[:behind_warning]) or assigns[:showing_within] == :flags
+
+    covered? =
+      sensitive? or
+        !!Settings.get(
+          [Bonfire.UI.Social.Activity.MediaLive, :hide],
+          false,
+          assigns[:__context__]
+        )
+
     _assigns =
       assigns
-      |> assign(:autoplay, autoplay)
+      # closed media must not be heard
+      |> assign(:autoplay, !cw && !covered? && autoplay)
+      |> assign(:covered?, covered?)
+      |> assign(
+        :cover_label,
+        if(sensitive?, do: l("Sensitive content"), else: l("Media Hidden"))
+      )
       |> assign(:media, media)
       |> assign(:visual_list, visual_list)
       |> assign(:visual_count, visual_count)
@@ -213,6 +234,25 @@ defmodule Bonfire.UI.Social.Activity.MediaLive do
   def the_medias(media) do
     error(media, "no valid Media assigned")
     []
+  end
+
+  @doc """
+  How many of these are media files (image, video, audio or a player), rather than links shown as a card.
+
+      iex> count_files([%Bonfire.Files.Media{path: "a.png", media_type: "image/png"}, %Bonfire.Files.Media{path: "https://example.com/page", media_type: "link"}])
+      1
+
+      iex> count_files(nil)
+      0
+  """
+  def count_files(medias) do
+    medias
+    |> List.wrap()
+    |> the_medias()
+    |> Enum.count(
+      &(is_image?(&1.path, &1.media_type) or is_multimedia?(&1.path, &1.media_type) or
+          has_embed_player?(&1) or Files.Media.embed_type?(&1))
+    )
   end
 
   def is_image?(url), do: Files.has_extension?(url || "", @image_exts)

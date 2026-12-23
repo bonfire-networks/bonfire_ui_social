@@ -850,7 +850,7 @@ defmodule Bonfire.UI.Social.ArticleMediaRegressionTest do
       assert count(page, image_file) == count(body_html, image_file)
     end
 
-    test "a sensitive post shows its inline media in its body, blurred, once", %{
+    test "a sensitive post shows its inline media in its body, opened by the warning, once", %{
       conn: conn,
       me: me
     } do
@@ -872,11 +872,103 @@ defmodule Bonfire.UI.Social.ArticleMediaRegressionTest do
       {body_html, page} = body_and_page(conn, "/feed/local")
 
       assert body_html =~ ~s(data-id="article_media")
-      # the blur `MediaLive` puts over a sensitive image
-      assert body_html =~ "backdrop-blur-sm"
+      assert page =~ "1 media file"
+      # the warning's Show opens it, so it has no cover of its own
+      refute body_html =~ ~s(data-role="media_cover")
 
       assert count(page, Path.basename(inline.path)) ==
                count(body_html, Path.basename(inline.path))
+    end
+
+    test "a sensitive article's warning counts the media in its body only where its Show opens the body",
+         %{conn: conn, me: me} do
+      inline = upload_image!(me)
+
+      {:ok, article} =
+        Bonfire.Articles.publish(
+          current_user: me,
+          post_attrs: %{
+            sensitive: true,
+            post_content: %{
+              name: "An article",
+              html_body: "Intro\n\n![](#{Bonfire.Files.inline_url(inline)})\n\nmore"
+            },
+            uploaded_media: [inline]
+          },
+          boundary: "public"
+        )
+
+      # its card in a feed doesn't show the body
+      conn
+      |> visit("/feed/local")
+      |> assert_has("[data-role=cw]", text: "Content Warning")
+      |> refute_has("[data-role=cw]", text: "media file")
+
+      conn
+      |> visit("/post/#{id(article)}")
+      |> assert_has("[data-role=cw]", text: "1 media file")
+    end
+
+    test "a sensitive poll's warning doesn't count the media in its question, which has its own button (unit)",
+         %{me: me} do
+      inline = upload_image!(me)
+      body = "Intro\n\n![](#{Bonfire.Files.inline_url(inline)})\n\nmore"
+
+      components =
+        ActivityLive.activity_components(
+          %{},
+          nil,
+          %{id: Needle.UID.generate(), media: [inline], post_content: %{html_body: body}},
+          Bonfire.Poll.Question,
+          nil,
+          :feed,
+          false,
+          nil,
+          nil,
+          nil,
+          "activity_test",
+          nil,
+          nil,
+          [],
+          cw: true,
+          can_read: true
+        )
+
+      assert {_, %{media_count: nil}} =
+               List.keyfind(components, Bonfire.UI.Social.Activity.CWLive, 0)
+    end
+
+    test "the warning counts the other media of an article with a cover, loaded as link rows (unit)",
+         %{me: me} do
+      cover = upload_image!(me, %{metadata: %{"primary_image" => "true"}})
+      other = upload_image!(me, %{}, icon_file())
+      article = publish_article_with_body!(me, "no media in the text", [cover, other])
+      files = loaded_files(article)
+
+      assert Enum.map(files, &id/1) == [id(article), id(article)]
+
+      components =
+        ActivityLive.activity_components(
+          %{},
+          nil,
+          %{id: id(article), files: files, post_content: %{html_body: "no media in the text"}},
+          :article,
+          nil,
+          :feed,
+          false,
+          nil,
+          nil,
+          nil,
+          "activity_test",
+          nil,
+          nil,
+          [],
+          cw: true,
+          can_read: true
+        )
+
+      assert {_, %{media_count: 1}} =
+               List.keyfind(components, Bonfire.UI.Social.Activity.CWLive, 0)
     end
 
     test "a post in the feed shows inline media in its body, and the rest in the list", %{
