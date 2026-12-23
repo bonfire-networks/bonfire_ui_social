@@ -37,7 +37,9 @@ defmodule Bonfire.UI.Social.FeedsNavigation.Test do
           session
           |> click_button("[data-role=feed_order_option]", label)
           |> wait_async()
-          |> assert_has("[data-role=feed_order_option][phx-value-feed_order='#{value}'][aria-pressed=true]")
+          |> assert_has(
+            "[data-role=feed_order_option][phx-value-feed_order='#{value}'][aria-pressed=true]"
+          )
         end
       )
     end
@@ -67,10 +69,14 @@ defmodule Bonfire.UI.Social.FeedsNavigation.Test do
       end)
       # the change applies at once; wait for the feed to reload
       |> wait_async()
-      |> assert_has("[data-role=feed_order_option][phx-value-feed_order=starts_at]", text: "Soonest first")
+      |> assert_has("[data-role=feed_order_option][phx-value-feed_order=starts_at]",
+        text: "Soonest first"
+      )
       |> click_button("[data-role=feed_order_option]", "Soonest first")
       |> wait_async()
-      |> assert_has("[data-role=feed_order_option][phx-value-feed_order=starts_at][aria-pressed=true]")
+      |> assert_has(
+        "[data-role=feed_order_option][phx-value-feed_order=starts_at][aria-pressed=true]"
+      )
     end
   end
 end

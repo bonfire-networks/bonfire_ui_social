@@ -342,7 +342,8 @@
                                               <button
                                                 id={"#{@id}_load_all_time"}
                                                 data-id="load_all_time"
-                                                phx-hook={if autoload_older?(infinite_scroll, @feed_count, previous_end_cursor), do: "Bonfire.UI.Common.LoadMoreLive#LoadMore"}
+                                                phx-hook={if autoload_older?(infinite_scroll, @feed_count, previous_end_cursor),
+                                                  do: "Bonfire.UI.Common.LoadMoreLive#LoadMore"}
                                                 phx-scroll={if autoload_older?(infinite_scroll, @feed_count, previous_end_cursor), do: "set_filter"}
                                                 class="inline-flex min-h-11 items-center justify-center gap-2 rounded-selector border-0 bg-transparent px-3 py-2 text-sm font-medium text-primary cursor-pointer hover:bg-primary/5 after:content-['↓'] phx-click-loading:after:hidden phx-scroll-loading:after:hidden"
                                                 phx-click="set_filter"

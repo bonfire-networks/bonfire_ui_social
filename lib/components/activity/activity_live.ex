@@ -1090,8 +1090,7 @@ defmodule Bonfire.UI.Social.ActivityLive do
          })}
 
       {Bonfire.UI.Social.Activity.NoteLive, assigns} ->
-        {Bonfire.UI.Social.Activity.NoteLive,
-         Map.put(assigns || %{}, :media_count, media_count)}
+        {Bonfire.UI.Social.Activity.NoteLive, Map.put(assigns || %{}, :media_count, media_count)}
 
       other ->
         other

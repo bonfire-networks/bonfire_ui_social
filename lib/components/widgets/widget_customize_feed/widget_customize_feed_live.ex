@@ -253,7 +253,10 @@ defmodule Bonfire.UI.Social.WidgetCustomizeFeedLive do
   @doc "The name of the selected order."
   def order_label(filters) do
     current = current_order(filters)
-    Enum.find_value(order_options(filters), fn {value, label} -> if value == current, do: label end)
+
+    Enum.find_value(order_options(filters), fn {value, label} ->
+      if value == current, do: label
+    end)
   end
 
   @doc "Applies an order and closes the Sort row. The one already selected only closes it, as applying it would reload the feed."

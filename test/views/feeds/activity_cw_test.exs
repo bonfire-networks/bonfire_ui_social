@@ -9,7 +9,10 @@ defmodule Bonfire.UI.Social.ActivityCW.Test do
 
   import Tesla.Mock
 
-  doctest Bonfire.UI.Social.Activity.NoteLive, import: true, only: [reply_context_in?: 1, reply_parent?: 2]
+  doctest Bonfire.UI.Social.Activity.NoteLive,
+    import: true,
+    only: [reply_context_in?: 1, reply_parent?: 2]
+
   doctest Bonfire.UI.Social.Activity.MediaLive, import: true, only: [count_files: 1]
 
   setup do
@@ -98,7 +101,10 @@ defmodule Bonfire.UI.Social.ActivityCW.Test do
     |> visit("/feed/local")
     |> assert_has("article.replied [data-role=cw]", text: "Content Warning: parent warning")
     # what Translate acts on: the author's words, not the label
-    |> assert_has("article.replied [data-role=cw] .translatable", text: "parent warning", exact: true)
+    |> assert_has("article.replied [data-role=cw] .translatable",
+      text: "parent warning",
+      exact: true
+    )
     |> assert_has("article.replied div.hidden", text: "hidden parent text")
     |> refute_has("article.replied .show_more_toggle_action")
     # a reply doesn't inherit the warning unless it has its own

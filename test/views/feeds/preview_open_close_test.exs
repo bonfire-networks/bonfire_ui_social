@@ -86,7 +86,9 @@ defmodule Bonfire.UI.Social.PreviewOpenClose.Test do
     {:ok, view, _html} = live(conn, "/feed/local")
 
     widget = "[data-id=secondary_sidebar_widgets] [data-id=widget_customize_feed]"
-    chosen = "#{widget} [data-role=feed_order_option][phx-value-feed_order=oldest][aria-pressed=true]"
+
+    chosen =
+      "#{widget} [data-role=feed_order_option][phx-value-feed_order=oldest][aria-pressed=true]"
 
     view
     |> element("#{widget} [data-role=feed_order_option][phx-value-feed_order=oldest]")
@@ -110,11 +112,18 @@ defmodule Bonfire.UI.Social.PreviewOpenClose.Test do
 
     render(view)
     # control: the thread's own widgets took over the sidebar
-    assert has_element?(view, "[data-id=secondary_sidebar_widgets] #widget_participants_list_wrapper")
+    assert has_element?(
+             view,
+             "[data-id=secondary_sidebar_widgets] #widget_participants_list_wrapper"
+           )
 
     close_preview(view)
 
-    refute has_element?(view, "[data-id=secondary_sidebar_widgets] #widget_participants_list_wrapper")
+    refute has_element?(
+             view,
+             "[data-id=secondary_sidebar_widgets] #widget_participants_list_wrapper"
+           )
+
     assert has_element?(view, chosen)
     refute has_element?(view, "#{widget}[inert]")
   end

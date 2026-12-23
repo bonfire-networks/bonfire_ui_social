@@ -13,7 +13,11 @@
     class="focus-ring mb-2 grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-0.5 rounded-box bg-fill px-3.5 py-3 text-left transition-colors hover:bg-fill-strong"
   >
     {!-- with no words from the author, the label is the whole warning --}
-    <span data-role={if @summary in [nil, ""], do: "cw", else: "cw_label"} class="type-meta text-subtle">{@label || l("Content Warning")}{#if (@media_count || 0) > 0} · {lp("%{count} media file", "%{count} media files", @media_count, count: @media_count)}{/if}</span>
+    <span
+      data-role={if @summary in [nil, ""], do: "cw", else: "cw_label"}
+      class="type-meta text-subtle"
+    >{@label || l("Content Warning")}{#if (@media_count || 0) > 0}
+        · {lp("%{count} media file", "%{count} media files", @media_count, count: @media_count)}{/if}</span>
     <span
       :if={@summary not in [nil, ""]}
       data-role="cw"

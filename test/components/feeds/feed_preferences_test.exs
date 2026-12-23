@@ -90,12 +90,23 @@ defmodule Bonfire.UI.Social.FeedPreferencesTest do
       }
     }
 
-    assert @widget.preferences_changed?(socket.assigns.feed_filters, socket.assigns.default_preferences)
+    assert @widget.preferences_changed?(
+             socket.assigns.feed_filters,
+             socket.assigns.default_preferences
+           )
 
     {:noreply, reset} = @widget.handle_event("reset_preferences", %{}, socket)
-    refute @widget.preferences_changed?(reset.assigns.feed_filters, reset.assigns.default_preferences)
+
+    refute @widget.preferences_changed?(
+             reset.assigns.feed_filters,
+             reset.assigns.default_preferences
+           )
 
     {:ok, loaded} = @widget.update(%{preferences: %{feed_filters: %{time_limit: 30}}}, reset)
-    refute @widget.preferences_changed?(loaded.assigns.feed_filters, loaded.assigns.default_preferences)
+
+    refute @widget.preferences_changed?(
+             loaded.assigns.feed_filters,
+             loaded.assigns.default_preferences
+           )
   end
 end

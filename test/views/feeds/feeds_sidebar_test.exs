@@ -121,7 +121,9 @@ defmodule Bonfire.UI.Social.FeedsSidebarTest do
     |> wait_async()
     |> assert_has("#feed-menu-manage[href='/settings/user/feeds#feed-preset-local']")
     |> click_link("#feed-menu-manage", "Manage feeds")
-    |> assert_has("#feed-preset-local", text: "Posts and conversations from people on this server.")
+    |> assert_has("#feed-preset-local",
+      text: "Posts and conversations from people on this server."
+    )
   end
 
   test "Manage feeds still opens the settings when sidebar customization is disabled" do

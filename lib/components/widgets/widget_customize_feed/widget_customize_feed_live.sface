@@ -1,14 +1,6 @@
-<div
-  id={@id}
-  data-role="feed_preferences_widget"
-  tabindex="-1"
-  class="outline-none"
->
+<div id={@id} data-role="feed_preferences_widget" tabindex="-1" class="outline-none">
   {!-- the sidebar's rules override `standalone` --}
-  <Bonfire.UI.Common.WidgetBlockLive
-    widget_title={l("Feed preferences")}
-    standalone
-  >
+  <Bonfire.UI.Common.WidgetBlockLive widget_title={l("Feed preferences")} standalone>
     {!-- off until the defaults are known, or a change would be taken as them (see `FeedLive.announce_filters?/2`) --}
     <div
       class="flex flex-col gap-0 inert:opacity-60"
@@ -171,10 +163,7 @@
           aria-label={l("Reset feed preferences")}
           phx-click={JS.push("reset_preferences", target: @myself) |> JS.focus(to: "##{@id}")}
         >{l("Reset")}</button>
-        <div
-          :if={@can_save && current_user(@__context__)}
-          class="min-w-0 has-[details[open]]:basis-full"
-        >
+        <div :if={@can_save && current_user(@__context__)} class="min-w-0 has-[details[open]]:basis-full">
           <Bonfire.UI.Social.SaveFeedPresetLive
             id={"#{@id}_save_custom_feed"}
             event_target={@event_target}
