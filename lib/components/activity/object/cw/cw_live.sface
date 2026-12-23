@@ -1,25 +1,27 @@
-<button
-  onclick={js_toggle(
-    to: "#content_#{@activity_component_id}",
-    in: "transition ease-out duration-300 transform",
-    out: "transition ease-in duration-200 transform",
-    time: 300
-  ) <>
-    "; " <>
-    js_toggle(to: "#cw_links_#{@activity_component_id}") <>
-    "; " <> js_toggle(to: "#cw_quotes_#{@activity_component_id}")}
-  phx-click={%JS{}
-  |> JS.toggle(to: "#content_show_more_#{@activity_component_id}")
-  |> JS.toggle(to: "#content_show_less_#{@activity_component_id}")}
-  class={e(@class, nil)}
->
-  <span data-role="cw" class="translatable leading-[24px] text-left text-sm font-medium flex-1">{rich(@summary || l("Content Warning"))}</span>
-  <div class="show_more_toggle_action normal-case btn-ds-outline !h-6">
-    <span id={"content_show_more_#{@activity_component_id}"} class={if !@cw, do: "hidden"}>
-      {l("Show")}
-    </span>
-    <span id={"content_show_less_#{@activity_component_id}"} class={if @cw, do: "hidden"}>
-      {l("Hide")}
-    </span>
+{#if @caption}
+  <div data-role="cw" class="type-meta text-subtle line-clamp-2 wrap-anywhere">
+    {@label || l("Content Warning")}{#if @summary not in [nil, ""]}: <span class="translatable [&>p]:inline">{rich(@summary)}</span>{/if}
   </div>
-</button>
+{#else}
+  {!-- no transition: with one, quick clicks leave Show/Hide out of step with the text --}
+  <button
+    type="button"
+    onclick={js_toggle(
+      to:
+        "#{closed_parts(@activity_component_id)}, #cw_links_#{@activity_component_id}, #content_show_more_#{@activity_component_id}, #content_show_less_#{@activity_component_id}"
+    ) <> "; " <> MediaCoverLive.js_stop_media(closed_parts(@activity_component_id))}
+    class="focus-ring mb-2 grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-0.5 rounded-box bg-fill px-3.5 py-3 text-left transition-colors hover:bg-fill-strong"
+  >
+    {!-- with no words from the author, the label is the whole warning --}
+    <span data-role={if @summary in [nil, ""], do: "cw", else: "cw_label"} class="type-meta text-subtle">{@label || l("Content Warning")}{#if (@media_count || 0) > 0} · {lp("%{count} media file", "%{count} media files", @media_count, count: @media_count)}{/if}</span>
+    <span
+      :if={@summary not in [nil, ""]}
+      data-role="cw"
+      class="translatable type-prose col-span-2 row-start-2 text-pretty wrap-anywhere"
+    >{rich(@summary)}</span>
+    <span class="show_more_toggle_action type-meta col-start-2 row-start-1 font-medium">
+      <span id={"content_show_more_#{@activity_component_id}"} class={if !@cw, do: "hidden"}>{l("Show")}</span>
+      <span id={"content_show_less_#{@activity_component_id}"} class={if @cw, do: "hidden"}>{l("Hide")}</span>
+    </span>
+  </button>
+{/if}

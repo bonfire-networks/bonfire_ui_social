@@ -9,6 +9,9 @@ defmodule Bonfire.UI.Social.ActivityCW.Test do
 
   import Tesla.Mock
 
+  doctest Bonfire.UI.Social.Activity.NoteLive, import: true, only: [reply_context_in?: 1, reply_parent?: 2]
+  doctest Bonfire.UI.Social.Activity.MediaLive, import: true, only: [count_files: 1]
+
   setup do
     account = fake_account!()
     me = fake_user!(account)
@@ -52,27 +55,141 @@ defmodule Bonfire.UI.Social.ActivityCW.Test do
     |> assert_has(".show_more_toggle_action", text: "Show")
   end
 
-  test "content warning blurs images behind sensitive overlay",
-       %{conn: conn, me: me} do
-    media = Fake.upload_media(:images, me)
-
-    attrs = %{
-      sensitive: true,
-      post_content: %{
-        html_body: "post with image",
-        summary: "sensitive image"
-      },
-      uploaded_media: [media]
-    }
-
-    {:ok, _post} = Posts.publish(current_user: me, post_attrs: attrs, boundary: "public")
+  test "the warning's button names itself and says what the author wrote", %{conn: conn, me: me} do
+    {:ok, _post} =
+      Posts.publish(
+        current_user: me,
+        post_attrs: %{
+          sensitive: true,
+          post_content: %{html_body: "hidden lunch", summary: "Food"}
+        },
+        boundary: "public"
+      )
 
     conn
     |> visit("/feed/local")
-    # CW toggle is shown
-    |> assert_has("[data-role=cw]", text: "sensitive image")
-    # Image has sensitive content overlay button
-    |> assert_has("button", text: "Sensitive content")
+    |> assert_has("[data-id=activity_note] button", text: "Content Warning")
+    |> assert_has("[data-id=activity_note] button [data-role=cw]", text: "Food")
+  end
+
+  test "the post above a reply says its warning without a button, and keeps its text hidden",
+       %{conn: conn, me: me, alice: alice} do
+    {:ok, parent} =
+      Posts.publish(
+        current_user: alice,
+        post_attrs: %{
+          sensitive: true,
+          post_content: %{html_body: "hidden parent text", summary: "parent warning"}
+        },
+        boundary: "public"
+      )
+
+    {:ok, _reply} =
+      Posts.publish(
+        current_user: me,
+        post_attrs: %{
+          reply_to_id: parent.id,
+          post_content: %{html_body: "a reply in the open"}
+        },
+        boundary: "public"
+      )
+
+    conn
+    |> visit("/feed/local")
+    |> assert_has("article.replied [data-role=cw]", text: "Content Warning: parent warning")
+    # what Translate acts on: the author's words, not the label
+    |> assert_has("article.replied [data-role=cw] .translatable", text: "parent warning", exact: true)
+    |> assert_has("article.replied div.hidden", text: "hidden parent text")
+    |> refute_has("article.replied .show_more_toggle_action")
+    # a reply doesn't inherit the warning unless it has its own
+    |> assert_has("[data-id=activity_note]", text: "a reply in the open")
+  end
+
+  test "the warning's own Show opens the media too, and says how many files it hides",
+       %{conn: conn, me: me} do
+    {:ok, _post} =
+      Posts.publish(
+        current_user: me,
+        post_attrs: %{
+          sensitive: true,
+          post_content: %{html_body: "post with image", summary: "sensitive image"},
+          uploaded_media: [Fake.upload_media(:images, me)]
+        },
+        boundary: "public"
+      )
+
+    for conn <- [conn, conn()] do
+      conn
+      |> visit("/feed/local")
+      |> assert_has("[data-role=cw]", text: "sensitive image")
+      |> assert_has("[data-role=cw_label]", text: "1 media file")
+      |> assert_has("button[onclick] .show_more_toggle_action", text: "Show")
+      |> assert_has("div.hidden[id^=cw_media_] [data-id=article_media]")
+      # its Hide also stops what plays
+      |> assert_has("button[onclick*='#cw_media_'][onclick*='.pause()'] .show_more_toggle_action")
+      # no second button to press
+      |> refute_has("[data-role=media_cover]")
+    end
+  end
+
+  test "sensitive media with no text can still be opened", %{conn: conn, me: me} do
+    {:ok, _post} =
+      Posts.publish(
+        current_user: me,
+        post_attrs: %{sensitive: true, uploaded_media: [Fake.upload_media(:images, me)]},
+        boundary: "public"
+      )
+
+    conn
+    |> visit("/feed/local")
+    |> assert_has("div.hidden[id^=cw_media_] [data-id=article_media]")
+    |> assert_has("[data-role=cw]", text: "1 media file", count: 1)
+    |> assert_has(".show_more_toggle_action", text: "Show", count: 1)
+    |> refute_has("article", text: "This content is not available")
+  end
+
+  test "\"Hide media\" covers media that has no warning, with its own button", %{
+    conn: conn,
+    me: me
+  } do
+    Process.put([:bonfire_ui_social, Bonfire.UI.Social.Activity.MediaLive, :hide], true)
+
+    {:ok, _post} =
+      Posts.publish(
+        current_user: me,
+        post_attrs: %{
+          post_content: %{html_body: "an ordinary photo"},
+          uploaded_media: [Fake.upload_media(:images, me)]
+        },
+        boundary: "public"
+      )
+
+    for conn <- [conn, conn()] do
+      conn
+      |> visit("/feed/local")
+      |> assert_has("button[data-role=media_cover]", text: "Media Hidden")
+      |> assert_has("div.hidden[id$=_media] img")
+      |> assert_has("div.hidden[data-role=covered_media] button[onclick*='.pause()']",
+        text: "Hide"
+      )
+      |> refute_has("[data-role=cw]")
+    end
+  end
+
+  test "a sensitive article has one warning, on its own page too", %{conn: conn, me: me} do
+    {:ok, article} =
+      Bonfire.Articles.publish(
+        current_user: me,
+        post_attrs: %{
+          sensitive: true,
+          post_content: %{name: "A title", summary: "article warning", html_body: "article text"}
+        },
+        boundary: "public"
+      )
+
+    conn
+    |> visit("/post/#{article.id}")
+    |> assert_has(".show_more_toggle_action", count: 1)
   end
 
   @tag :skip
