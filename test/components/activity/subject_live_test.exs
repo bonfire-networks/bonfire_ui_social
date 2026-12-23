@@ -200,6 +200,18 @@ defmodule Bonfire.UI.Social.Activity.SubjectLiveTest do
     end
   end
 
+  test "a remote author's username opens their profile here, like their name" do
+    html =
+      render_subject(
+        is_remote: true,
+        peered: %{canonical_uri: "https://remote.example/users/ivan"}
+      )
+
+    for link <- ["subject_name", "subject_username"] do
+      assert html |> Floki.find(~s([data-id="#{link}"])) |> Floki.attribute("href") == ["/@ivan"]
+    end
+  end
+
   test "long group names remain intact" do
     name = "Fedi Pub — Community Organising & Decentralised Social Networks"
     html = render_subject(published_in: %{profile: %{name: name}})

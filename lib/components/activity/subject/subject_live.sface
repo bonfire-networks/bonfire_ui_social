@@ -72,7 +72,7 @@
         ]}
         parent_id={deterministic_dom_id(__MODULE__, @subject_id, "subject_username", @parent_id)}
         class="link link-hover truncate max-w-37.5 lg:max-w-[250px] subject_username"
-        to={e(@subject_peered, :canonical_uri, nil) || @path}
+        to={@path}
       >
         @{@character_username}
       </LinkLive>

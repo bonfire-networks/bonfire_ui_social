@@ -929,7 +929,7 @@ defmodule Bonfire.UI.Social.ActivityLive do
     # one the viewer may find but not read shows its name and summary, never its body or media, whatever its type. Fails closed: the caller says when they may (`can_read?/2`)
     can_read? = opts[:can_read] == true
 
-    # its text matches keywords the viewer hides behind a warning (`object_boundary.hide_content: :warn`): shown as usual, closed behind "Hidden by filters", its media blurred and its quotes and hashtags hidden until opened. (`:reject`, hidden completely, never gets here: `render/1` has its own clause)
+    # its text matches keywords the viewer hides behind a warning (`object_boundary.hide_content: :warn`): shown as usual, closed behind "Hidden by filters", its media, quotes and hashtags hidden until opened. (`:reject`, hidden completely, never gets here: `render/1` has its own clause)
     warn? = opts[:hide_content] == :warn
     cw = opts[:cw] || warn?
 
@@ -995,25 +995,39 @@ defmodule Bonfire.UI.Social.ActivityLive do
           })
       end
 
+    note? =
+      Enum.any?(object_components, fn
+        {Bonfire.UI.Social.Activity.NoteLive, _} -> true
+        Bonfire.UI.Social.Activity.NoteLive -> true
+        _ -> false
+      end)
+
+    # an article's card shows no body, and a poll has its own button for it
+    opens_body? =
+      note? or (object_type == :article and showing_within == :thread and viewing_main_object)
+
+    media_in_body = if opens_body?, do: inline[:inline_media]
+
+    media_count =
+      if cw, do: count_media_behind_warning(attachments_component, media_in_body, primary_image)
+
     # Show CW button at activity level when NoteLive isn't in the component list
     # (e.g., media-only posts with no text body)
     cw_fallback =
-      if can_read? and !!cw and
-           not Enum.any?(object_components, fn
-             {Bonfire.UI.Social.Activity.NoteLive, _} -> true
-             Bonfire.UI.Social.Activity.NoteLive -> true
-             _ -> false
-           end) do
+      if can_read? and !!cw and not note? do
         [
           {Bonfire.UI.Social.Activity.CWLive,
            %{
              cw: cw,
              activity_component_id: activity_component_id,
-             summary:
-               if(warn?,
-                 do: l("Hidden by filters"),
-                 else: e(object, :post_content, :summary, nil)
-               )
+             caption:
+               Bonfire.UI.Social.Activity.NoteLive.reply_parent?(
+                 activity_inception,
+                 showing_within
+               ),
+             label: if(warn?, do: l("Hidden by filters")),
+             media_count: media_count,
+             summary: if(not warn?, do: e(object, :post_content, :summary, nil))
            }}
         ]
       else
@@ -1066,17 +1080,23 @@ defmodule Bonfire.UI.Social.ActivityLive do
       other -> other
     end)
     |> Enum.map(fn
-      # behind "Hidden by filters": the note closed under that label, its media blurred
+      # behind "Hidden by filters": the note closed under that label
       {Bonfire.UI.Social.Activity.NoteLive, assigns} when warn? ->
         {Bonfire.UI.Social.Activity.NoteLive,
-         Map.merge(assigns || %{}, %{cw: true, cw_label: l("Hidden by filters")})}
+         Map.merge(assigns || %{}, %{
+           cw: true,
+           cw_label: l("Hidden by filters"),
+           media_count: media_count
+         })}
 
-      {Bonfire.UI.Social.Activity.MediaLive, assigns} when warn? ->
-        {Bonfire.UI.Social.Activity.MediaLive, Map.merge(assigns || %{}, %{cw: true})}
+      {Bonfire.UI.Social.Activity.NoteLive, assigns} ->
+        {Bonfire.UI.Social.Activity.NoteLive,
+         Map.put(assigns || %{}, :media_count, media_count)}
 
       other ->
         other
     end)
+    |> Enum.flat_map(&component_maybe_media_behind_warning(&1, activity_component_id, cw))
     # a join request is its requester, the group and the decision (all in `SubjectMinimalLive`), wherever its edge is loaded: a moderator's notifications and a group's moderation page. The group's own card under it would only repeat the group, with buttons for following or deleting it
     |> Enum.filter(fn {component, _assigns} ->
       # experience != :join_request or showing_within != :notifications or
@@ -1182,7 +1202,7 @@ defmodule Bonfire.UI.Social.ActivityLive do
         published_in_path: if(placement != :hidden, do: path(assigns[:published_in])),
         reply_context?:
           not is_nil(assigns[:reply_to]) and is_nil(assigns[:activity_inception]) and
-            assigns[:showing_within] in [nil, :feed, :profile]
+            Bonfire.UI.Social.Activity.NoteLive.reply_context_in?(assigns[:showing_within])
       })
 
     ~F"""
@@ -1457,14 +1477,6 @@ defmodule Bonfire.UI.Social.ActivityLive do
                   )}
                   subjects_more={maybe_get(component_assigns, :subjects_more, [])}
                   replies_more_count={e(maybe_get(component_assigns, :activity, @activity), :replies_more_count, 0)}
-                  subject_peered={case e(component_assigns, :character, nil) do
-                    nil ->
-                      e(maybe_get(component_assigns, :activity, @activity), :subject, :character, :peered, nil)
-
-                    character ->
-                      # never borrow the activity subject's (eg. booster's) peered
-                      e(character, :peered, nil)
-                  end}
                   object={maybe_get(component_assigns, :object, @object)}
                   object_boundary={@object_boundary}
                   object_type={maybe_get(component_assigns, :object_type, @object_type)}
@@ -1498,6 +1510,9 @@ defmodule Bonfire.UI.Social.ActivityLive do
                   cw={maybe_get(component_assigns, :cw, @cw)}
                   activity_component_id={maybe_get(component_assigns, :activity_component_id, @activity_component_id)}
                   summary={maybe_get(component_assigns, :summary, nil)}
+                  label={maybe_get(component_assigns, :label, nil)}
+                  caption={maybe_get(component_assigns, :caption, false)}
+                  media_count={maybe_get(component_assigns, :media_count, nil)}
                 />
               {#match Bonfire.UI.Social.Activity.NoteLive}
                 <Bonfire.UI.Social.Activity.NoteLive
@@ -1515,6 +1530,7 @@ defmodule Bonfire.UI.Social.ActivityLive do
                   hide_actions={@hide_actions}
                   translatable={maybe_get(component_assigns, :translatable, true)}
                   cw_label={maybe_get(component_assigns, :cw_label, nil)}
+                  media_count={maybe_get(component_assigns, :media_count, nil)}
                   inline_media={maybe_get(component_assigns, :inline_media, nil)}
                   body_parts={maybe_get(component_assigns, :body_parts, nil)}
                 />
@@ -1556,6 +1572,7 @@ defmodule Bonfire.UI.Social.ActivityLive do
                   media={maybe_get(component_assigns, :media, [])}
                   media_text_up_font?={maybe_get(component_assigns, :media_text_up_font?, false)}
                   cw={maybe_get(component_assigns, :cw, @cw)}
+                  behind_warning={maybe_get(component_assigns, :behind_warning, false)}
                   autoplay={@autoplay}
                 />
               {#match _
@@ -3479,6 +3496,49 @@ defmodule Bonfire.UI.Social.ActivityLive do
           [{:html, "</div>"}]
     end
   end
+
+  # nil when there's no media to open. A cover isn't counted: it stays visible
+  defp count_media_behind_warning([], placed, _primary_image) when placed in [nil, %{}], do: nil
+
+  defp count_media_behind_warning(attachments_component, placed, primary_image) do
+    alias Bonfire.UI.Social.Activity.MediaLive
+
+    attached =
+      Enum.flat_map(attachments_component, fn
+        {MediaLive, %{media: media}} -> List.wrap(media)
+        _ -> []
+      end)
+
+    # as media, since an attachment row's id is the post's
+    cover_ids = primary_image |> List.wrap() |> MediaLive.the_medias() |> Enum.map(&id/1)
+
+    (attached ++ Map.values(placed || %{}))
+    |> MediaLive.the_medias()
+    # `placed` is keyed by URL, and one media can have several
+    |> Enum.uniq_by(&id/1)
+    |> Enum.reject(&(id(&1) in cover_ids))
+    |> MediaLive.count_files()
+  end
+
+  # `CWLive` toggles this wrapper, as it does for quoted posts
+  defp component_maybe_media_behind_warning({component, assigns}, activity_component_id, cw)
+       when component in [
+              Bonfire.UI.Social.Activity.MediaLive,
+              Bonfire.UI.Social.Activity.MediaSkeletonLive
+            ] and cw not in [nil, false] do
+    assigns =
+      if component == Bonfire.UI.Social.Activity.MediaLive,
+        do: Map.merge(assigns || %{}, %{cw: true, behind_warning: true}),
+        else: assigns
+
+    [
+      {:html, "<div id=\"cw_media_#{activity_component_id}\" class=\"hidden\">"},
+      {component, assigns},
+      {:html, "</div>"}
+    ]
+  end
+
+  defp component_maybe_media_behind_warning(other, _activity_component_id, _cw), do: [other]
 
   # an activity's own name (a lock's reason, a flag's comment, …), shown whenever a feed preloaded it (`:activity_name`), whatever it means for that verb
   defp component_maybe_activity_name(activity) do

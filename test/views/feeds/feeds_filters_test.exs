@@ -102,7 +102,7 @@ defmodule Bonfire.UI.Social.FeedsFilters.Test do
       conn(user: fake_user!())
       |> visit("/feed")
       |> wait_async()
-      |> click_button("[data-role=open_modal]", "More filters")
+      |> click_button("[data-role=open_modal]", "Filters")
       |> click_button("[data-toggle='boost'] button", "Only")
       |> assert_has("[data-toggle='boost'] [data-id='only'][aria-checked='true']")
       |> click_button("[data-toggle='boost'] button", "Hide")
@@ -111,20 +111,47 @@ defmodule Bonfire.UI.Social.FeedsFilters.Test do
       |> assert_has("[data-toggle='boost'] [data-id='default'][aria-checked='true']")
     end
 
-    # a change applies at once, the toggle sits under the opened rows, and closed it counts the rows in use
-    test "More filters applies each change at once, and its toggle counts what is in use", %{} do
+    # a change made before would be taken as the feed's default, with no Reset to undo it. Feeds load at once in tests, so the loading state is rendered on its own
+    test "the feed preferences can't be used until the feed's defaults are known", %{user: user} do
+      controls = "[data-id=widget_customize_feed]"
+
+      html = fn defaults ->
+        Bonfire.UI.Social.WidgetCustomizeFeedLive
+        |> render_stateful(
+          Map.merge(
+            %{id: "prefs", event_target: "#feed", feed_name: :local, feed_filters: %{}},
+            defaults
+          ),
+          %{current_user: user}
+        )
+        |> Floki.parse_fragment!()
+      end
+
+      assert [_] = Floki.find(html.(%{}), controls <> "[inert]")
+      # a page that passes its own defaults (eg. events) doesn't wait
+      assert [_] = Floki.find(html.(%{default_filters: %{}}), controls <> ":not([inert])")
+
+      conn(user: user)
+      |> visit("/feed/local")
+      |> wait_async()
+      |> assert_has(controls)
+      |> refute_has(controls <> "[inert]")
+    end
+
+    # a change applies at once, the toggle sits above the opened rows as their back button, and closed it counts the rows in use
+    test "Filters applies each change at once, and its toggle counts what is in use", %{} do
       conn(user: fake_user!())
       |> visit("/feed")
       |> wait_async()
       |> refute_has("[data-role=feed_advanced_filters_count]")
-      |> click_button("[data-role=open_modal]", "More filters")
-      |> assert_has("[data-role=feed_advanced_filters]", text: "Fewer filters")
+      |> click_button("[data-role=open_modal]", "Filters")
+      |> assert_has("[data-role=open_modal][aria-expanded=true]", text: "Filters")
       |> refute_has("[data-id=widget_customize_feed] button", text: "Apply filters")
       |> fill_in("Hashtags", with: "art")
       |> wait_async()
       |> assert_has("[data-row=hashtags] [data-role=row_active_dot]")
-      |> click_button("[data-role=open_modal]", "Fewer filters")
-      |> assert_has("[data-role=feed_advanced_filters]", text: "More filters")
+      |> click_button("[data-role=open_modal]", "Filters")
+      |> assert_has("[data-role=feed_advanced_filters]", text: "Filters")
       |> assert_has("[data-role=feed_advanced_filters_count]", text: "1")
     end
 
@@ -217,7 +244,7 @@ defmodule Bonfire.UI.Social.FeedsFilters.Test do
       conn(user: user)
       |> visit("/feed/my")
       |> wait_async()
-      |> click_button("[data-role=open_modal]", "More filters")
+      |> click_button("[data-role=open_modal]", "Filters")
       |> click_button("[data-toggle='boost'] button", "Only")
       |> wait_async()
       |> assert_has_or_open_browser("[data-id=feed] [data-role=boosted_by]")

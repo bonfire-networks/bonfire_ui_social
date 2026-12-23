@@ -122,7 +122,7 @@ defmodule Bonfire.UI.Social.FeedsFilterTimeLimit.Test do
     |> click_button("[data-role=open_modal]", "Advanced filters")
 
     # Set to "Today"
-    |> click_button("Today")
+    |> choose("Today", exact: false)
     |> click_button("Apply filters")
     |> wait_async()
     |> assert_has_or_open_browser("[data-id=feed] article")
@@ -131,7 +131,7 @@ defmodule Bonfire.UI.Social.FeedsFilterTimeLimit.Test do
     |> assert_has("button[aria-label='Remove filter: Today']")
 
     # Set to "This month"
-    |> click_button("This month")
+    |> choose("This month", exact: false)
     |> click_button("Apply filters")
     |> wait_async()
     |> assert_has_or_open_browser("[data-id=feed] article")
@@ -140,7 +140,7 @@ defmodule Bonfire.UI.Social.FeedsFilterTimeLimit.Test do
     |> assert_has("button[aria-label='Remove filter: This month']")
 
     # Set to "All time"
-    |> click_button("All time")
+    |> choose("All time", exact: false)
     |> click_button("Apply filters")
     |> wait_async()
     |> assert_has_or_open_browser("[data-id=feed] article")
@@ -165,7 +165,7 @@ defmodule Bonfire.UI.Social.FeedsFilterTimeLimit.Test do
     # Select Month filter
     |> wait_async()
     |> click_button("[data-role=open_modal]", "Advanced filters")
-    |> click_button("This month")
+    |> choose("This month", exact: false)
     |> click_button("Apply filters")
     |> wait_async()
     |> assert_has_or_open_browser("[data-id=feed] article")

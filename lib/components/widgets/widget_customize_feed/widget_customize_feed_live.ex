@@ -6,22 +6,19 @@ defmodule Bonfire.UI.Social.WidgetCustomizeFeedLive do
 
   alias Bonfire.UI.Social.FeedExtraControlsLive
 
-  prop widget_title, :string, default: nil
-
   @doc "DOM selector of the feed component (e.g. `\"#feed_component_id\"`) that filter events are sent to."
   prop event_target, :any, default: nil
   prop feed_id, :any, default: nil
   prop feed_name, :any, default: nil
-  prop showing_within, :atom, default: nil
   prop feed_filters, :any, default: nil
 
-  @doc "Keys of the controls not to show: the sort row (`:sort_by`, eg. on a map, whose markers have no order), the content switches (`override_rows/2`), eg. `[:group_activity]` on a feed that is only group activities, as `FeedExtraControlsLive`'s `hide_filters` does for its own, and the sections of the \"More filters\" editor (`FeedFiltersModalContentLive.sections/0`), eg. `:activity_types`. A key that is neither is ignored"
+  @doc "Keys of the controls not to show: the sort row (`:sort_by`, eg. on a map, whose markers have no order), the content switches (`override_rows/2`), eg. `[:group_activity]` on a feed that is only group activities, as `FeedExtraControlsLive`'s `hide_filters` does for its own, and the sections of the \"Filters\" editor (`FeedFiltersModalContentLive.sections/0`), eg. `:activity_types`. A key that is neither is ignored"
   prop hide_filters, :list, default: []
 
-  @doc "Sections of the \"More filters\" editor (`FeedFiltersModalContentLive.sections/0`) to show above it instead, as the same rows, eg. `[:happening, :nearby]` on a page of events. They apply as soon as they change, as the sort and the switches do, and are not in \"More filters\" too. Keys in `hide_filters` stay hidden"
+  @doc "Sections of the \"Filters\" editor (`FeedFiltersModalContentLive.sections/0`) to show above it instead, as the same rows, eg. `[:happening, :nearby]` on a page of events. They apply as soon as they change, as the sort and the switches do, and are not in \"Filters\" too. Keys in `hide_filters` stay hidden"
   prop top_sections, :list, default: []
 
-  @doc "The filters the feed starts with, when the host knows them (eg. a page of events, whose `feed_filters` change with each apply), for the count on \"More filters\" (`changed_count/4`). Without it, the first filters the feed sends (`default_preferences`), as its first props are only a stub."
+  @doc "The filters the feed starts with, when the host knows them (eg. a page of events, whose `feed_filters` change with each apply), for the count on \"Filters\" (`changed_count/4`). Without it, the first filters the feed sends (`default_preferences`), as its first props are only a stub."
   prop default_filters, :any, default: nil
 
   @doc "The media types the media row offers (see `Bonfire.UI.Social.FeedFiltersModalContentLive`'s `media_types`), eg. `[:image, :video, :audio, :document]` for a list of one's own files, where links don't apply; its default when not given"
@@ -30,13 +27,31 @@ defmodule Bonfire.UI.Social.WidgetCustomizeFeedLive do
   @doc "Whether the feed can be saved as a custom feed: false for a preset with its own query (`base_query_fun`), as only filters carry over to a saved feed"
   prop can_save, :boolean, default: true
 
+  @doc "Whether to end with a link to the feed's own row in the feed settings, for a feed that has one"
+  prop manage_link, :boolean, default: false
+
   data initial_preferences, :any, default: nil
   data default_preferences, :any, default: nil
   data reset_revision, :integer, default: 0
 
+  @doc "Renders the feed's preferences, and the ways to undo or save them once they differ from its defaults."
+  def render(assigns) do
+    defaults = assigns.default_filters || assigns.default_preferences
+
+    assigns
+    |> assign(defaults: defaults, changed?: preferences_changed?(assigns.feed_filters, defaults))
+    |> render_sface()
+  end
+
   def handle_event("reset_preferences", _, %{assigns: %{event_target: "#" <> feed_id}} = socket) do
     Phoenix.LiveView.send_update(Bonfire.UI.Social.FeedLive, id: feed_id, reset_preferences: true)
-    {:noreply, assign(socket, reset_revision: socket.assigns.reset_revision + 1)}
+
+    # what the feed now loads can differ from its first load, eg. reopened at a saved reading position it has no time limit
+    {:noreply,
+     assign(socket,
+       reset_revision: socket.assigns.reset_revision + 1,
+       default_preferences: nil
+     )}
   end
 
   # a host that is a LiveView, not a feed component (no `event_target`), gets the reset as a message, as it gets the filters applied from the editor
@@ -69,7 +84,10 @@ defmodule Bonfire.UI.Social.WidgetCustomizeFeedLive do
   end
 
   @doc """
-  Whether preferences differ from their initial values, ignoring equivalent filter representations.
+  Whether preferences differ from their initial values, ignoring equivalent filter representations. Not before those are known (`nil`).
+
+      iex> Bonfire.UI.Social.WidgetCustomizeFeedLive.preferences_changed?(%{sort_order: :asc}, nil)
+      false
 
       iex> Bonfire.UI.Social.WidgetCustomizeFeedLive.preferences_changed?(%{sort_by: :date_created, sort_order: :desc}, %{})
       false
@@ -86,6 +104,8 @@ defmodule Bonfire.UI.Social.WidgetCustomizeFeedLive do
       iex> Bonfire.UI.Social.WidgetCustomizeFeedLive.preferences_changed?(%{sort_by: :like_count, sort_order: "desc"}, %{sort_by: :like_count})
       false
   """
+  def preferences_changed?(_filters, nil), do: false
+
   def preferences_changed?(filters, defaults) do
     current_order(filters) != current_order(defaults) or
       not Bonfire.Social.Feeds.LiveHandler.filter_value_matches?(
@@ -103,14 +123,32 @@ defmodule Bonfire.UI.Social.WidgetCustomizeFeedLive do
       )
   end
 
-  @doc "The editor rows under \"More filters\": all but the order (the Sort row above) and saving, those the host hides, and those it shows above (`top_sections`). One list for the expander and the count on its toggle."
+  @doc "The editor rows under \"Filters\": all but the order (the Sort row above) and saving, those the host hides, and those it shows above (`top_sections`). One list for the expander and the count on its toggle."
   def more_sections(hide_filters, top_sections) do
     ((Bonfire.UI.Social.FeedFiltersModalContentLive.sections() -- [:sort_order, :save_preset]) --
        List.wrap(hide_filters)) -- List.wrap(top_sections)
   end
 
   @doc """
-  How many of these rows differ from the feed's defaults, for the count on "More filters" (changed rows, not lit ones, so a feed's own default, eg. its time window, does not count). "Hide my own activities" and "Not from people" share `exclude_subjects`, so they are told apart by the viewer's id.
+  The rows under "Filters" by what they are about, less the empty groups. A row that is in neither of the other two, eg. one an extension declares, is under "What".
+
+      iex> Bonfire.UI.Social.WidgetCustomizeFeedLive.section_groups([:hashtags, :origin, :media_types])
+      [{:who, "Who", [:origin]}, {:what, "What", [:hashtags, :media_types]}]
+  """
+  def section_groups(sections) do
+    who = [:origin, :hide_own, :from_people, :not_people, :subject_types, :circles]
+    whenwhere = [:time_range, :happening, :nearby]
+
+    [
+      {:who, l("Who"), Enum.filter(sections, &(&1 in who))},
+      {:what, l("What"), sections -- (who ++ whenwhere)},
+      {:when, l("When and where"), Enum.filter(sections, &(&1 in whenwhere))}
+    ]
+    |> Enum.reject(fn {_, _, rows} -> rows == [] end)
+  end
+
+  @doc """
+  How many of these rows differ from the feed's defaults, for the count on "Filters" (changed rows, not lit ones, so a feed's own default, eg. its time window, does not count). "Hide my own activities" and "Not from people" share `exclude_subjects`, so they are told apart by the viewer's id.
 
       iex> Bonfire.UI.Social.WidgetCustomizeFeedLive.changed_count(%{time_limit: 30, tags: ["art"]}, %{time_limit: 30}, [:time_range, :hashtags])
       1
@@ -118,9 +156,15 @@ defmodule Bonfire.UI.Social.WidgetCustomizeFeedLive do
       1
       iex> Bonfire.UI.Social.WidgetCustomizeFeedLive.changed_count(%{origin: :all}, %{}, [:origin])
       0
+      iex> Bonfire.UI.Social.WidgetCustomizeFeedLive.changed_count(%{tags: ["art"]}, nil, [:hashtags])
+      0
   """
-  def changed_count(filters, defaults, sections, viewer_id \\ nil),
-    do: Enum.count(sections, &section_changed?(&1, filters, defaults || %{}, viewer_id))
+  def changed_count(filters, defaults, sections, viewer_id \\ nil)
+
+  def changed_count(_filters, nil, _sections, _viewer_id), do: 0
+
+  def changed_count(filters, defaults, sections, viewer_id),
+    do: Enum.count(sections, &section_changed?(&1, filters, defaults, viewer_id))
 
   defp section_changed?(:hide_own, filters, defaults, viewer_id) do
     active? =
@@ -206,6 +250,21 @@ defmodule Bonfire.UI.Social.WidgetCustomizeFeedLive do
     end
   end
 
+  @doc "The name of the selected order."
+  def order_label(filters) do
+    current = current_order(filters)
+    Enum.find_value(order_options(filters), fn {value, label} -> if value == current, do: label end)
+  end
+
+  @doc "Applies an order and closes the Sort row. The one already selected only closes it, as applying it would reload the feed."
+  def choose_order(id, current?) do
+    summary = "##{id}_sort_section > summary"
+
+    if(current?, do: %JS{}, else: JS.push("set_feed_order"))
+    |> JS.dispatch("click", to: summary)
+    |> JS.focus(to: summary)
+  end
+
   @doc """
   Updates only ordering, adding a one-week window for ranking when no range is set.
 
@@ -256,20 +315,41 @@ defmodule Bonfire.UI.Social.WidgetCustomizeFeedLive do
       %{
         key: :replies,
         name: l("Replies"),
+        hidden_label: l("No replies"),
         on: not FeedExtraControlsLive.replies_excluded?(feed_filters)
       },
       %{
         key: :boosts,
         name: l("Boosts"),
+        hidden_label: l("No boosts"),
         on: not FeedExtraControlsLive.boosts_excluded?(feed_filters)
       },
       %{
         key: :group_activity,
-        name: l("Group activities"),
+        name: l("Groups"),
+        hidden_label: l("No groups"),
         on: group_activities_included?(feed_filters)
       }
     ]
     |> Enum.reject(&(to_string(&1.key) in hidden))
+  end
+
+  @doc """
+  What the "Show" row says of its rows (`override_rows/2`), whose number can grow.
+
+      iex> Bonfire.UI.Social.WidgetCustomizeFeedLive.shown_summary([%{on: true, hidden_label: "No boosts"}])
+      "Everything"
+      iex> Bonfire.UI.Social.WidgetCustomizeFeedLive.shown_summary([%{on: true, hidden_label: "No replies"}, %{on: false, hidden_label: "No boosts"}])
+      "No boosts"
+      iex> Bonfire.UI.Social.WidgetCustomizeFeedLive.shown_summary([%{on: false, hidden_label: "No replies"}, %{on: false, hidden_label: "No boosts"}])
+      "2 hidden"
+  """
+  def shown_summary(rows) do
+    case Enum.reject(rows, & &1.on) do
+      [] -> l("Everything")
+      [row] -> row.hidden_label
+      hidden -> l("%{count} hidden", count: length(hidden))
+    end
   end
 
   # spellings under which a group/category subject-type exclusion may be stored

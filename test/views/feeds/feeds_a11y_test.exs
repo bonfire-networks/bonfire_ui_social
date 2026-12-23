@@ -34,7 +34,7 @@ defmodule Bonfire.UI.Social.Feeds.A11y.Test do
     |> assert_has("[data-id=activity].focus-ring")
   end
 
-  # the gear this asserts belongs to `WidgetFeedsLive`, which the feeds nav and settings rework left with no callers: the feed details panel (`WidgetFeedDescriptionLive`, expanded from the page header) now links to the same settings page, as an icon-only link labelled "Feed settings". Kept rather than retargeted because the widget's fate is undecided, and the label to assert depends on it
+  # the gear this asserts belongs to `WidgetFeedsLive`, which the feeds nav and settings rework left with no callers: the feed preferences' "Manage feeds" now links to the same settings page. Kept rather than retargeted because the widget's fate is undecided, and the label to assert depends on it
   @tag skip: "WidgetFeedsLive is not rendered anywhere since the feeds nav and settings rework"
   test "the customize-feeds gear is an icon-only link with an accessible name", %{conn: conn} do
     conn
@@ -93,20 +93,20 @@ defmodule Bonfire.UI.Social.Feeds.A11y.Test do
     |> assert_has("button[aria-label='More actions'].btn-sm > .touch-target-hit-area")
   end
 
-  test "feed customization forms and toggle rows are accessible targets", %{conn: conn} do
+  test "the feed menu's rows are named, and say what is set", %{conn: conn} do
     conn
     |> visit("/feed/local")
-    |> assert_has("form#feed_order_form_local")
-    |> assert_has("aside [data-id=widget_customize_feed]")
-    |> assert_has("form#feed_overrides_form_local")
     |> assert_has("[data-role=widget-heading]", text: "Feed preferences")
-    |> assert_has("label[for=feed_order_local]", text: "Sort")
-    |> assert_has("select#feed_order_local.min-h-11.focus-ring")
-    |> assert_has("label", text: "Replies")
-    |> assert_has("form#feed_overrides_form_local label.min-h-11 input[type=checkbox]")
+    |> assert_has("[data-row=sort] > summary", text: "Newest first")
+    |> assert_has("[data-row=sort] [role=group][aria-label=Sort] button[aria-pressed=true]",
+      text: "Newest first"
+    )
+    |> assert_has("[data-row=show] > summary", text: "Everything")
+    |> assert_has("form#feed_overrides_form_local[aria-label=Show] label", text: "Replies")
+    |> assert_has("form#feed_overrides_form_local label input[type=checkbox]")
     |> assert_has(
       "[data-role=feed_advanced_filters_wrapper] [data-role=open_modal].focus-ring",
-      text: "More filters"
+      text: "Filters"
     )
   end
 

@@ -15,34 +15,25 @@ defmodule Bonfire.UI.Social.FeedsSidebarTest do
     user
   end
 
-  test "feed details set a default without allowing it to be unset" do
+  test "setting a default feed twice, or to one that doesn't exist, keeps it" do
     conn(user: fake_user!())
-    |> visit("/feed/my")
-    |> wait_async()
-    |> assert_has("#feed-description-default[disabled]", text: "Default feed")
     |> visit("/feed/local")
     |> wait_async()
-    |> assert_has("#feed-description-default:not([disabled])", text: "Set as default feed")
-    |> click_button("#feed-description-default", "Set as default feed")
-    |> assert_has("#feed-description-default[disabled]", text: "Default feed")
     |> PhoenixTest.unwrap(fn view ->
-      Phoenix.LiveViewTest.render_hook(view, "Bonfire.Social.Feeds:preset_set_default", %{
-        "id" => "local"
-      })
+      for id <- ["local", "local", "unknown-feed"] do
+        Phoenix.LiveViewTest.render_hook(view, "Bonfire.Social.Feeds:preset_set_default", %{
+          "id" => id
+        })
+      end
 
-      Phoenix.LiveViewTest.render_hook(view, "Bonfire.Social.Feeds:preset_set_default", %{
-        "id" => "unknown-feed"
-      })
+      Phoenix.LiveViewTest.render(view)
     end)
-    |> assert_has("#feed-description-default[disabled]", text: "Default feed")
     |> visit("/settings/user/feeds")
     |> assert_has("#default-feed-select option[value=local][selected]")
     |> visit("/feed/my")
     |> wait_async()
-    |> assert_has("#feed-description-default:not([disabled])", text: "Set as default feed")
     |> click_link("#sidebar-feeds-link", "Feeds")
     |> assert_path("/feed/local")
-    |> assert_has("#feed-description-default[disabled]", text: "Default feed")
   end
 
   test "Bookmarks remains in the sidebar when unpinned and has its own active state" do
@@ -94,16 +85,46 @@ defmodule Bonfire.UI.Social.FeedsSidebarTest do
     |> assert_has("h1[data-role=page_title]", text: "Following")
     |> assert_has("#feed-tabs[aria-label=Feeds]")
     |> assert_has("#feed-tab-my[aria-current='page']", timeout: 2000)
-    |> assert_has(
-      "header #header-feed-details_trigger[aria-controls=header-feed-details_panel][aria-expanded=false]"
-    )
-    |> assert_has("header #header-feed-details_panel #feed-description",
-      text: "Posts and conversations from people you follow."
-    )
+    |> assert_has("[data-role=feed_preferences_widget]", count: 1)
+    |> assert_has("[data-role=feed_preferences_widget] #feed-menu-manage", text: "Manage feeds")
     |> refute_has("aside #feed-description")
   end
 
-  test "feed details link to settings even when sidebar customization is disabled" do
+  test "the header's info button tells what the feed is, and follows the open feed" do
+    conn(user: fake_user!())
+    |> visit("/feed/my")
+    |> wait_async()
+    |> assert_has("header #header-feed-details_trigger[aria-label='About this feed']", count: 1)
+    |> assert_has("#header-feed-details_panel",
+      text: "Posts and conversations from people you follow."
+    )
+    |> click_link("#feed-tab-local", "Local")
+    |> wait_async()
+    |> assert_has("header #header-feed-details_trigger", count: 1)
+    |> assert_has("#header-feed-details_panel",
+      text: "Posts and conversations from people on this server."
+    )
+  end
+
+  test "a feed that can't be filtered has no feed preferences, but still says what it is" do
+    conn(user: fake_user!())
+    |> visit("/feed/trending")
+    |> wait_async()
+    |> assert_has("#feed-tabs")
+    |> refute_has("[data-role=feed_preferences_widget]")
+    |> assert_has("#header-feed-details_trigger")
+  end
+
+  test "Manage feeds opens the settings at the feed's own row" do
+    conn(user: fake_user!())
+    |> visit("/feed/local")
+    |> wait_async()
+    |> assert_has("#feed-menu-manage[href='/settings/user/feeds#feed-preset-local']")
+    |> click_link("#feed-menu-manage", "Manage feeds")
+    |> assert_has("#feed-preset-local", text: "Posts and conversations from people on this server.")
+  end
+
+  test "Manage feeds still opens the settings when sidebar customization is disabled" do
     Process.put(
       [Bonfire.Common.Config.top_level_otp_app(), :ui, :sidebar, :disable_feeds_customization],
       true
@@ -112,41 +133,9 @@ defmodule Bonfire.UI.Social.FeedsSidebarTest do
     conn(user: fake_user!())
     |> visit("/feed/my")
     |> wait_async()
-    |> assert_has("#feed-description-settings[href='/settings/user/feeds']")
-    |> refute_has("#feed-description-pin")
-    |> assert_has("#feed-description-default")
-    |> click_link("#feed-description-settings", "Feed settings")
-    |> assert_path("/settings/user/feeds")
+    |> click_link("#feed-menu-manage", "Manage feeds")
     |> assert_has("#default-feed-select")
     |> refute_has("#feed-presets-panel")
-  end
-
-  test "feed details can unpin and repin the current feed" do
-    conn(user: user_with_local_default())
-    |> visit("/feed/my")
-    |> wait_async()
-    |> assert_has("#feed-description-title", text: "Following")
-    |> assert_has("#feed-description", text: "Posts and conversations from people you follow.")
-    |> refute_has("#feed-description dl")
-    |> click_button("#feed-description-pin", "Show in feed tabs")
-    |> assert_has("#feed-description-pin[role=switch][aria-checked=false]",
-      text: "Show in feed tabs"
-    )
-    # the open feed keeps its tab, so check from another feed
-    |> visit("/feed/local")
-    |> wait_async()
-    |> refute_has("#feed-tab-my")
-    |> visit("/feed/my")
-    |> wait_async()
-    |> click_button("#feed-description-pin", "Show in feed tabs")
-    |> visit("/feed/local")
-    |> wait_async()
-    |> assert_has("#feed-tab-my")
-    |> visit("/feed/my")
-    |> wait_async()
-    |> assert_has("#feed-description-pin[role=switch][aria-checked=true]",
-      text: "Show in feed tabs"
-    )
   end
 
   test "tabs navigate between feeds and bring each feed's heading with them" do
@@ -162,7 +151,7 @@ defmodule Bonfire.UI.Social.FeedsSidebarTest do
     |> assert_has("h1[data-role=page_title]", text: "Explore local activities")
   end
 
-  test "settings and feed details share the same pin state" do
+  test "unpinning a feed in the settings removes its tab, and pinning brings it back" do
     Process.put(
       [Bonfire.Common.Config.top_level_otp_app(), :ui, :sidebar, :disable_feeds_customization],
       false
@@ -178,12 +167,12 @@ defmodule Bonfire.UI.Social.FeedsSidebarTest do
     |> refute_has("#feed-tab-my")
     |> visit("/feed/my")
     |> wait_async()
-    |> assert_has("#feed-description-pin[role=switch][aria-checked=false]",
-      text: "Show in feed tabs"
-    )
-    |> click_button("#feed-description-pin", "Show in feed tabs")
     |> visit("/settings/user/feeds")
+    |> click_button("#pin-feed-preset-my", "Pin to feed tabs")
     |> assert_has("#pin-feed-preset-my[aria-pressed=true]", text: "Unpin from feed tabs")
+    |> visit("/feed/local")
+    |> wait_async()
+    |> assert_has("#feed-tab-my")
   end
 
   test "notifications keep their heading and do not show feed tabs" do
@@ -192,10 +181,8 @@ defmodule Bonfire.UI.Social.FeedsSidebarTest do
     |> wait_async()
     |> assert_has("h1[data-role=page_title]", text: "Notifications")
     |> refute_has("#feed-tabs")
+    |> refute_has("#feed-menu-manage")
     |> refute_has("#header-feed-details")
-    |> refute_has("#header-feed-details_panel")
-    |> refute_has("#feed-description-pin")
-    |> refute_has("#feed-description-default")
   end
 
   test "guests see permitted feed tabs" do
@@ -209,16 +196,13 @@ defmodule Bonfire.UI.Social.FeedsSidebarTest do
     |> refute_has("#feed-tab-my")
     |> refute_has("#sidebar-bookmarks-link")
     |> assert_has("h1[data-role=page_title]", text: "Explore local activities")
-    # the page header shows no actions to guests, so there is no details toggle: the sidebar describes the feed instead
+    # guests have no feeds to manage; the sidebar tells them what the feed is
+    |> refute_has("#feed-menu-manage")
     |> refute_has("#header-feed-details")
-    |> refute_has("#header-feed-details_panel")
-    |> refute_has("#feed-description-settings")
     |> assert_has("aside #feed-description",
       text: "Posts and conversations from people on this server."
     )
     |> refute_has("#feed-description dl")
-    |> refute_has("#feed-description-pin")
-    |> refute_has("#feed-description-default")
   end
 
   test "default feed can be changed in settings" do
@@ -297,7 +281,7 @@ defmodule Bonfire.UI.Social.FeedsSidebarTest do
     |> assert_path("/feed/my")
   end
 
-  describe "the feed's details offer Subscribe in external app" do
+  describe "Subscribe in external app" do
     setup do
       author = fake_user!()
 
@@ -319,18 +303,11 @@ defmodule Bonfire.UI.Social.FeedsSidebarTest do
       |> List.first()
     end
 
-    test "in the header's details, with the signed-in user's token" do
+    test "in the feed settings, with the signed-in user's token" do
       session =
         conn(user: fake_user!())
-        |> visit("/feed/local")
-        |> wait_async()
-        |> assert_has("header #header-feed-details_panel #feed-description",
-          text: "Subscribe in external app"
-        )
-        |> click_button(
-          "header #feed-description [data-role=open_modal]",
-          "Subscribe in external app"
-        )
+        |> visit("/settings/user/feeds")
+        |> click_button("#feed-preset-local [data-role=open_modal]", "Subscribe in external app")
 
       rss_url =
         Phoenix.LiveViewTest.render(session.view)

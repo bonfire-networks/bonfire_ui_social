@@ -80,4 +80,42 @@ defmodule Bonfire.UI.Social.PreviewOpenClose.Test do
 
     refute preview_html(view) =~ "previewed then patched away"
   end
+
+  test "the feed preferences keep what was chosen while a thread is open", %{conn: conn, me: me} do
+    post = publish!(me, "previewed after a choice")
+    {:ok, view, _html} = live(conn, "/feed/local")
+
+    widget = "[data-id=secondary_sidebar_widgets] [data-id=widget_customize_feed]"
+    chosen = "#{widget} [data-role=feed_order_option][phx-value-feed_order=oldest][aria-pressed=true]"
+
+    view
+    |> element("#{widget} [data-role=feed_order_option][phx-value-feed_order=oldest]")
+    |> render_click()
+
+    render(view)
+    # control: the choice applied, and the post is still listed
+    assert has_element?(view, chosen)
+    assert has_element?(view, ~s([id$="open_preview_#{id(post)}"]))
+
+    open_preview(view, post)
+
+    # threads load without their widgets in tests, so send them as `Threads.LiveHandler.load_thread_maybe_async/3` does
+    send(
+      view.pid,
+      {:assign,
+       preview_sidebar_widgets: [
+         users: [secondary: [{Bonfire.UI.Social.WidgetParticipantsLive, [participants: [me]]}]]
+       ]}
+    )
+
+    render(view)
+    # control: the thread's own widgets took over the sidebar
+    assert has_element?(view, "[data-id=secondary_sidebar_widgets] #widget_participants_list_wrapper")
+
+    close_preview(view)
+
+    refute has_element?(view, "[data-id=secondary_sidebar_widgets] #widget_participants_list_wrapper")
+    assert has_element?(view, chosen)
+    refute has_element?(view, "#{widget}[inert]")
+  end
 end

@@ -47,14 +47,18 @@
             {#if @cw_label}
               <Bonfire.UI.Social.Activity.CWLive
                 cw
+                caption={reply_parent?(@activity_inception, @showing_within)}
                 activity_component_id={@activity_component_id}
-                summary={@cw_label}
+                label={@cw_label}
+                media_count={@media_count}
               />
-            {#elseif cw and e(post_content(@object), :html_body, nil)}
+            {#elseif cw and (e(post_content(@object), :html_body, nil) || @media_count)}
               <Bonfire.UI.Social.Activity.CWLive
                 cw={@cw}
+                caption={reply_parent?(@activity_inception, @showing_within)}
                 activity_component_id={@activity_component_id}
                 summary={summary}
+                media_count={@media_count}
               />
             {#elseif not is_nil(summary)}
               <div data-role="summary" class="translatable prose max-w-prose prose-p:pt-1">
@@ -90,6 +94,7 @@
                       maybe_apply(Bonfire.Files.InlineMedia, :url_map_for, [@activity, @object], fallback_return: %{})}
                     body_parts={@body_parts}
                     cw={@cw}
+                    behind_warning
                   />
               {/case}
             </div>

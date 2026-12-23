@@ -42,8 +42,6 @@
       id={"pin-feed-preset-#{@preset.id}"}
       feed_name={@preset.id}
       pinned={@pinned}
-      class="btn-sm [@media(pointer:coarse)]:size-11"
-      icon_class="size-4"
     />
   </div>
 </li>

@@ -18,14 +18,14 @@ defmodule Bonfire.UI.Social.FeedFiltersModal.Test do
     {:ok, conn: conn, user: user, other_user: other_user}
   end
 
-  # Expands the advanced-filters editor inline via the customize-feed sidebar widget. NB the trigger is a toggle: calling this while already open collapses (and unmounts) the editor.
+  # Expands the advanced-filters editor inline in the feed preferences. NB the trigger is a toggle: calling this while already open collapses (and unmounts) the editor.
   defp open_filters_modal(session) do
     session
     |> wait_async()
-    |> click_button("[data-role=open_modal]", "More filters")
+    |> click_button("[data-role=open_modal]", "Filters")
   end
 
-  # "More filters" applies each change at once: this only waits for the feed to reload
+  # "Filters" applies each change at once: this only waits for the feed to reload
   defp apply_filters(session) do
     wait_async(session)
   end
@@ -68,7 +68,7 @@ defmodule Bonfire.UI.Social.FeedFiltersModal.Test do
       conn
       |> visit("/feed/my")
       |> open_filters_modal()
-      |> refute_has("summary", text: "Save as custom feed")
+      |> refute_has("summary", text: "Save feed")
     end
   end
 
@@ -93,7 +93,7 @@ defmodule Bonfire.UI.Social.FeedFiltersModal.Test do
       conn
       |> visit("/feed/local")
       |> open_filters_modal()
-      |> click_button("Today")
+      |> choose("Today", exact: false)
       |> apply_filters()
       |> assert_has("[data-id=feed] article", text: "posted today")
       |> refute_has("[data-id=feed] article", text: "posted long ago")
@@ -103,8 +103,8 @@ defmodule Bonfire.UI.Social.FeedFiltersModal.Test do
       conn
       |> visit("/feed/local")
       |> open_filters_modal()
-      |> click_button("Today")
-      |> click_button("All time")
+      |> choose("Today", exact: false)
+      |> choose("All time", exact: false)
       |> apply_filters()
       |> assert_has("[data-id=feed] article", text: "posted today")
       |> assert_has("[data-id=feed] article", text: "posted long ago")
@@ -114,7 +114,7 @@ defmodule Bonfire.UI.Social.FeedFiltersModal.Test do
       conn
       |> visit("/feed/local")
       |> open_filters_modal()
-      |> click_button("This week")
+      |> choose("This week", exact: false)
       |> apply_filters()
       # the inline editor stays open after applying
       |> assert_has("[data-row=time_range] [data-role=row_value]", text: "This week")
@@ -138,10 +138,10 @@ defmodule Bonfire.UI.Social.FeedFiltersModal.Test do
       conn
       |> visit("/feed/local")
       |> wait_async()
-      |> PhoenixTest.select("Sort", option: "Oldest first")
+      |> click_button("[data-role=feed_order_option]", "Oldest first")
       |> wait_async()
       |> assert_has("[data-id=feed] article:first-child", text: "first post")
-      |> assert_has("select[name=feed_order] option[value=oldest][selected]")
+      |> assert_has("[data-role=feed_order_option][phx-value-feed_order=oldest][aria-pressed=true]")
     end
   end
 
@@ -194,9 +194,9 @@ defmodule Bonfire.UI.Social.FeedFiltersModal.Test do
       conn
       |> visit("/feed/local")
       |> wait_async()
-      |> assert_has("[data-role=calm_override_group]", text: "Group activities")
-      |> assert_has("[data-role=calm_override_group]", text: "Replies")
-      |> assert_has("[data-role=calm_override_group]", text: "Boosts")
+      |> assert_has("[data-role=feed_override_row]", text: "Groups")
+      |> assert_has("[data-role=feed_override_row]", text: "Replies")
+      |> assert_has("[data-role=feed_override_row]", text: "Boosts")
       |> assert_has("input[name='scope[replies]'][type=checkbox]:checked")
       |> assert_has("input[name='scope[boosts]'][type=checkbox]:checked")
     end
@@ -206,10 +206,10 @@ defmodule Bonfire.UI.Social.FeedFiltersModal.Test do
       |> visit("/feed/my")
       |> wait_async()
       |> assert_has("input[name='scope[group_activity]'][type=checkbox]:checked")
-      |> uncheck("Group activities")
+      |> uncheck("Groups")
       |> wait_async()
       |> assert_has("input[name='scope[group_activity]'][type=checkbox]:not(:checked)")
-      |> check("Group activities")
+      |> check("Groups")
       |> wait_async()
       |> assert_has("input[name='scope[group_activity]'][type=checkbox]:checked")
     end
@@ -219,35 +219,35 @@ defmodule Bonfire.UI.Social.FeedFiltersModal.Test do
       |> visit("/feed/local")
       |> wait_async()
       |> uncheck("Replies")
-      |> PhoenixTest.select("Sort", option: "Most replied")
+      |> click_button("[data-role=feed_order_option]", "Most replied")
       |> wait_async()
-      |> assert_has("select[name=feed_order] option[value=reply_count][selected]")
+      |> assert_has("[data-role=feed_order_option][phx-value-feed_order=reply_count][aria-pressed=true]")
       |> refute_has("form[id^=feed_range_form]")
       |> assert_has("input[name='scope[replies]']:not(:checked)")
       |> assert_has("input[name='scope[boosts]']:checked")
       |> check("Replies")
       |> wait_async()
-      |> assert_has("select[name=feed_order] option[value=reply_count][selected]")
+      |> assert_has("[data-role=feed_order_option][phx-value-feed_order=reply_count][aria-pressed=true]")
     end
 
     test "inclusion choices preserve ordering", %{conn: conn} do
       conn
       |> visit("/feed/explore")
       |> wait_async()
-      |> PhoenixTest.select("Sort", option: "Oldest first")
+      |> click_button("[data-role=feed_order_option]", "Oldest first")
       |> open_filters_modal()
       |> refute_has("button", text: "Focus: hide replies and boosts")
       |> uncheck("Replies")
       |> wait_async()
       |> uncheck("Boosts")
       |> wait_async()
-      |> assert_has("select[name=feed_order] option[value=oldest][selected]")
+      |> assert_has("[data-role=feed_order_option][phx-value-feed_order=oldest][aria-pressed=true]")
       |> assert_has("input[name='scope[replies]']:not(:checked)")
       |> assert_has("input[name='scope[boosts]']:not(:checked)")
-      |> assert_has("select[name=feed_order] option[value=oldest][selected]")
+      |> assert_has("[data-role=feed_order_option][phx-value-feed_order=oldest][aria-pressed=true]")
       |> check("Replies")
       |> wait_async()
-      |> assert_has("select[name=feed_order] option[value=oldest][selected]")
+      |> assert_has("[data-role=feed_order_option][phx-value-feed_order=oldest][aria-pressed=true]")
     end
 
     test "reset restores the current feed defaults", %{conn: conn} do
@@ -255,11 +255,11 @@ defmodule Bonfire.UI.Social.FeedFiltersModal.Test do
       |> visit("/feed/local")
       |> wait_async()
       |> uncheck("Replies")
-      |> PhoenixTest.select("Sort", option: "Most boosted")
+      |> click_button("[data-role=feed_order_option]", "Most boosted")
       |> open_filters_modal()
       |> click_button("Reset feed preferences")
       |> wait_async()
-      |> assert_has("select[name=feed_order] option[value=newest][selected]")
+      |> assert_has("[data-role=feed_order_option][phx-value-feed_order=newest][aria-pressed=true]")
       |> assert_has("input[name='scope[replies]']:checked")
       |> refute_has("select[name=time_limit]")
     end
@@ -270,7 +270,7 @@ defmodule Bonfire.UI.Social.FeedFiltersModal.Test do
       conn
       |> visit("/feed/local")
       |> open_filters_modal()
-      |> click_button("This month")
+      |> choose("This month", exact: false)
       |> apply_filters()
       |> assert_has("[data-row=time_range] [data-role=row_value]", text: "This month")
     end
@@ -307,7 +307,7 @@ defmodule Bonfire.UI.Social.FeedFiltersModal.Test do
       conn
       |> visit("/feed/local")
       |> open_filters_modal()
-      |> click_button("This week")
+      |> choose("This week", exact: false)
       |> apply_filters()
       |> fill_in("Feed title", with: "weekly-filter-review")
       |> click_button("Save feed")
@@ -340,9 +340,9 @@ defmodule Bonfire.UI.Social.FeedFiltersModal.Test do
       conn
       |> visit("/feed/local")
       |> open_filters_modal()
-      |> PhoenixTest.select("Sort", option: "Oldest first")
+      |> click_button("[data-role=feed_order_option]", "Oldest first")
       |> wait_async()
-      |> click_button("Today")
+      |> choose("Today", exact: false)
       |> apply_filters()
       |> refute_has("[data-id=feed] article", text: "reset restores this older post")
       |> click_button("Reset feed preferences")
@@ -350,14 +350,14 @@ defmodule Bonfire.UI.Social.FeedFiltersModal.Test do
       |> assert_has("[data-id=feed] article", text: "reset restores this older post")
       |> refute_has("[data-id=feed] article", text: "outside the configured default window")
       |> assert_has("[data-row=time_range] [data-role=row_value]", text: "This week")
-      |> assert_has("select[name=feed_order] option[value=newest][selected]")
+      |> assert_has("[data-role=feed_order_option][phx-value-feed_order=newest][aria-pressed=true]")
     end
 
-    test "More filters has no additional Reset button", %{conn: conn} do
+    test "Filters has no additional Reset button", %{conn: conn} do
       conn
       |> visit("/feed/local")
       |> open_filters_modal()
-      |> click_button("This week")
+      |> choose("This week", exact: false)
       |> refute_has("[data-role=reset_filters]")
       |> assert_has("button[aria-label='Reset feed preferences']")
     end

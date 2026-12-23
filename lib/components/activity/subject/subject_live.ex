@@ -17,7 +17,6 @@ defmodule Bonfire.UI.Social.Activity.SubjectLive do
   prop object_id, :any, default: nil
   prop subject_user, :any, default: nil
 
-  prop subject_peered, :any, default: nil
   prop peered, :any, default: nil
   prop is_remote, :boolean, default: false
 

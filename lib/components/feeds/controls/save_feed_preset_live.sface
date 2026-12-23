@@ -6,7 +6,7 @@
 >
   <summary class={"list-none [&::-webkit-details-marker]:hidden", @summary_class}>
     <#Icon :if={@show_icon} iconify="ph:bookmark-simple" class="size-4 shrink-0" />
-    <span>{l("Save as custom feed")}</span>
+    <span>{l("Save feed")}</span>
   </summary>
   <.form
     for={Phoenix.Component.to_form(%{})}

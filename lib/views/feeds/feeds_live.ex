@@ -342,7 +342,7 @@ defmodule Bonfire.UI.Social.FeedsLive do
   defp assign_feed_heading(socket) do
     notifications? = socket.assigns[:live_action] == :notifications
 
-    # the feed details toggle is added by `configure_widgets`, once it knows the feed has a preset to describe
+    # the feed details button is added by `configure_widgets`, once it knows the feed's preset
     header_aside =
       Enum.reject(socket.assigns.page_header_aside, fn {module, _opts} ->
         module in [
@@ -380,7 +380,7 @@ defmodule Bonfire.UI.Social.FeedsLive do
     feed_name = FeedLive.feed_name(assigns(socket))
     current_user_id = current_user_id(socket)
 
-    {preferences, details_feed} =
+    {preferences, details_feed, description} =
       case Bonfire.Social.Feeds.feed_preset_if_permitted(feed_name, assigns(socket)) do
         {:ok, preset} when feed_name != :curated ->
           preferences =
@@ -398,32 +398,29 @@ defmodule Bonfire.UI.Social.FeedsLive do
                    # only filters carry over to a saved feed, so a feed with its own base query can't be saved
                    can_save: is_nil(e(preset, :base_query_fun, nil)),
                    # the controls the preset leaves out, eg. those that would empty it
-                   hide_filters: List.wrap(e(preset, :assigns, :hidden_filter_controls, nil))
+                   hide_filters: List.wrap(e(preset, :assigns, :hidden_filter_controls, nil)),
+                   manage_link: socket.assigns[:live_action] != :notifications
                  ]}
               ]
             end
 
-          {preferences, feed_name}
+          {preferences, feed_name, e(preset, :description, nil)}
 
         _ ->
-          {[], nil}
+          {[], nil, nil}
       end
 
     guest_description =
       if details_feed,
         do: [
-          {Bonfire.UI.Social.WidgetFeedDescriptionLive, [feed_name: details_feed, boxed: true]}
+          {Bonfire.UI.Social.WidgetFeedDescriptionLive, [feed_name: details_feed]}
         ],
         else: []
 
-    # the details popover hangs off a page header toggle, which only shows actions to signed-in users (guests get the sidebar widget instead), and isn't shown on notifications
-    details_feed =
-      if socket.assigns[:live_action] != :notifications and current_user_id,
-        do: details_feed
-
+    # guests get the description in the sidebar instead
     details_button =
-      if details_feed,
-        do: [{Bonfire.UI.Social.FeedDetailsButtonLive, [feed_name: details_feed]}],
+      if description && current_user_id && socket.assigns[:live_action] != :notifications,
+        do: [{Bonfire.UI.Social.FeedDetailsButtonLive, [description: description]}],
         else: []
 
     assign(socket,

@@ -128,6 +128,27 @@ defmodule Bonfire.UI.Social.InfiniteScrollSettingsTest do
       |> assert_has(~s|[data-id=load_more][phx-scroll$=":load_more"]|)
     end
 
+    test "in doom mode, a time range with no posts keeps it: older ones only load on click",
+         %{conn: conn, me: me} do
+      Settings.put([:ui, :infinite_scroll], true, current_user: me, scope: :user)
+      repo().delete_all(Bonfire.Data.Social.FeedPublish)
+
+      fake_post!(me, "public", %{
+        post_content: %{html_body: "<p>last week</p>"},
+        id: DatesTimes.past(5, :day) |> DatesTimes.generate_ulid()
+      })
+
+      conn
+      |> visit("/feed/local?time_limit=1")
+      |> wait_async()
+      |> assert_has("[data-id=load_all_time]", text: "Show older activities")
+      |> refute_has("[data-id=load_all_time][phx-scroll]")
+      |> refute_has("[data-id=feed] article")
+      |> click_button("[data-id=load_all_time]", "Show older activities")
+      |> wait_async()
+      |> assert_has("[data-id=feed] article", text: "last week")
+    end
+
     # only auto (`true`) fires the button on scroll; in hybrid it's a click, so it never sends `preload_more`
     test "in `:preload` mode the 'Show older activities' button only loads on click",
          %{conn: conn, me: me} do

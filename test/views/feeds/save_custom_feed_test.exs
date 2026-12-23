@@ -9,11 +9,11 @@ defmodule Bonfire.UI.Social.SaveCustomFeedTest do
     |> refute_has("[data-role=save_custom_feed]")
     |> uncheck("Replies")
     |> wait_async()
-    |> assert_has("[data-role=save_custom_feed] summary", text: "Save as custom feed")
+    |> assert_has("[data-role=save_custom_feed] summary", text: "Save feed")
     |> check("Replies")
     |> wait_async()
     |> refute_has("[data-role=save_custom_feed]")
-    |> PhoenixTest.select("Sort", option: "Oldest first")
+    |> click_button("[data-role=feed_order_option]", "Oldest first")
     |> wait_async()
     |> assert_has("[data-role=save_custom_feed]")
     |> click_button("Reset feed preferences")
@@ -50,7 +50,7 @@ defmodule Bonfire.UI.Social.SaveCustomFeedTest do
     |> wait_async()
     |> visit(Bonfire.UI.Social.FeedNavigation.build_path(name))
     |> wait_async()
-    |> assert_has("#feed-description-title", text: name)
+    |> assert_has("h1[data-role=page_title]", text: name)
     |> assert_has("[data-id=feed] article", text: "a root post for the saved feed")
     |> assert_has("input[name='scope[replies]']:not(:checked)")
     |> refute_has("[data-id=feed] article", text: "a reply hidden by the saved feed")
@@ -86,7 +86,7 @@ defmodule Bonfire.UI.Social.SaveCustomFeedTest do
         |> click_button("Save feed")
         |> visit(Bonfire.UI.Social.FeedNavigation.build_path(name))
         |> wait_async()
-        |> assert_has("#feed-description-title", text: name)
+        |> assert_has("h1[data-role=page_title]", text: name)
         |> assert_has("input[name='scope[boosts]']:not(:checked)")
         # the open feed keeps its tab, so check from another feed
         |> visit("/feed/local")
@@ -169,7 +169,7 @@ defmodule Bonfire.UI.Social.SaveCustomFeedTest do
     |> visit("/settings/user/feeds")
     |> visit(Bonfire.UI.Social.FeedNavigation.build_path(name))
     |> wait_async()
-    |> assert_has("#feed-description-title", text: name)
+    |> assert_has("h1[data-role=page_title]", text: name)
   end
 
   defp public_post!(author, text),

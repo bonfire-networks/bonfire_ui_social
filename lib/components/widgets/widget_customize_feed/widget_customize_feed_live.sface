@@ -1,70 +1,92 @@
-<div id={@id} data-role="feed_preferences_widget">
-  {!-- standalone for the events page; the sidebar's rules override it --}
+<div
+  id={@id}
+  data-role="feed_preferences_widget"
+  tabindex="-1"
+  class="outline-none"
+>
+  {!-- the sidebar's rules override `standalone` --}
   <Bonfire.UI.Common.WidgetBlockLive
-    widget_title={@widget_title || l("Feed preferences")}
+    widget_title={l("Feed preferences")}
     standalone
   >
-    <:action>
-      <button
-        id={"feed_reset_#{@feed_name}"}
-        type="button"
-        class="btn btn-ghost btn-square !btn-sm tooltip tooltip-left text-muted"
-        data-tip={l("Reset")}
-        data-role="feed_preferences_reset"
-        aria-label={l("Reset feed preferences")}
-        phx-click="reset_preferences"
-        phx-target={@myself}
-      >
-        <#Icon iconify="ph:arrow-counter-clockwise" class="size-4" />
-      </button>
-    </:action>
-    <div class="flex flex-col gap-0" data-id="widget_customize_feed">
-      {!-- not recovered: LiveView replays an id'd phx-change form on every reconnect, and `set_feed_order` reloads the feed even for an unchanged order, which throws the reader away from their post and overwrites their saved reading position --}
-      <form
+    {!-- off until the defaults are known, or a change would be taken as them (see `FeedLive.announce_filters?/2`) --}
+    <div
+      class="flex flex-col gap-0 inert:opacity-60"
+      data-id="widget_customize_feed"
+      inert={is_nil(@defaults)}
+    >
+      <Bonfire.UI.Common.FeedFilterRowLive
         :if={:sort_by not in @hide_filters}
-        id={"feed_order_form_#{@feed_name || "default"}"}
-        class="flex items-center justify-between gap-3"
-        data-role="feed_order_row"
-        phx-change="set_feed_order"
-        phx-auto-recover="ignore"
-        phx-target={@event_target}
+        id={@id}
+        name="sort"
+        label={l("Sort")}
+        value={Bonfire.UI.Social.WidgetCustomizeFeedLive.order_label(@feed_filters)}
+        value_class="text-muted"
       >
-        <label for={"feed_order_#{@feed_name || "default"}"} class="text-sm font-normal text-muted">{l("Sort")}</label>
-        <select
-          id={"feed_order_#{@feed_name || "default"}"}
-          name="feed_order"
-          class="min-h-11 min-w-0 max-w-[70%] cursor-pointer appearance-none truncate border-0 bg-transparent p-0 text-right text-sm text-base-content underline decoration-base-content/30 underline-offset-4 transition-colors duration-150 ease-out hover:decoration-base-content focus-ring rounded-selector"
-        >
-          {#for {value, label} <- Bonfire.UI.Social.WidgetCustomizeFeedLive.order_options(@feed_filters)}
-            <option
-              value={value}
-              selected={Bonfire.UI.Social.WidgetCustomizeFeedLive.current_order(@feed_filters) == value}
-            >{label}</option>
-          {/for}
-        </select>
-      </form>
-      <fieldset class="min-w-0">
-        <legend class="sr-only">{l("Include")}</legend>
-        <Bonfire.UI.Common.Settings.Calm.OverrideTogglesLive
-          scope={nil}
-          event_name="set_filter_overrides"
-          event_mode={:click}
-          event_target={@event_target}
-          form_name="feed_overrides"
-          form_id={"feed_overrides_form_#{@feed_name || "default"}"}
-          form_role="feed_override_toggles"
-          form_class="flex flex-col gap-0"
-          row_class="min-h-11 -mx-2 rounded-selector px-2 transition-colors duration-150 ease-out hover:bg-fill active:bg-fill-strong"
-          name_class="text-sm font-normal text-muted"
-          rows={Bonfire.UI.Social.WidgetCustomizeFeedLive.override_rows(@feed_filters, @hide_filters)}
-          field_prefix="scope"
-          toggle_role="feed_override_toggle"
-        />
-      </fieldset>
+        {!-- not `ph:check`: the duotone icon style draws that one in a box --}
+        {#case Bonfire.UI.Social.WidgetCustomizeFeedLive.current_order(@feed_filters)}
+          {#match current}
+            <div role="group" aria-label={l("Sort")}>
+              {#for {value, label} <- Bonfire.UI.Social.WidgetCustomizeFeedLive.order_options(@feed_filters)}
+                <button
+                  type="button"
+                  class="feed-filter-summary w-full text-left text-sm"
+                  data-role="feed_order_option"
+                  aria-pressed={to_string(value == current)}
+                  phx-click={Bonfire.UI.Social.WidgetCustomizeFeedLive.choose_order(@id, value == current)}
+                  phx-value-feed_order={value}
+                  phx-target={@event_target}
+                >
+                  <span>{label}</span>
+                  <#Icon :if={value == current} iconify="heroicons:check" class="size-4 shrink-0" />
+                </button>
+              {/for}
+            </div>
+        {/case}
+      </Bonfire.UI.Common.FeedFilterRowLive>
+      {#case Bonfire.UI.Social.WidgetCustomizeFeedLive.override_rows(@feed_filters, @hide_filters)}
+        {#match []}
+        {#match rows}
+          <Bonfire.UI.Common.FeedFilterRowLive
+            id={@id}
+            name="show"
+            label={l("Show")}
+            value={Bonfire.UI.Social.WidgetCustomizeFeedLive.shown_summary(rows)}
+            value_class="text-muted"
+          >
+            <form
+              id={"feed_overrides_form_#{@feed_name || "default"}"}
+              aria-label={l("Show")}
+              data-role="feed_override_toggles"
+            >
+              {#for row <- rows}
+                <label
+                  class="feed-filter-summary relative text-sm has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-primary"
+                  data-role="feed_override_row"
+                >
+                  <input
+                    type="checkbox"
+                    name={"scope[#{row.key}]"}
+                    value="true"
+                    checked={row.on}
+                    class="peer sr-only"
+                    data-role="feed_override_toggle"
+                    phx-click="set_filter_overrides"
+                    phx-target={@event_target}
+                    phx-value-key={row.key}
+                    phx-value-on={to_string(!row.on)}
+                  />
+                  <span>{row.name}</span>
+                  <#Icon iconify="heroicons:check" class="invisible size-4 shrink-0 peer-checked:visible" />
+                </label>
+              {/for}
+            </form>
+          </Bonfire.UI.Common.FeedFilterRowLive>
+      {/case}
       {#case @top_sections -- @hide_filters}
         {#match []}
         {#match top}
-          {!-- the editor's own rows, shown here instead of in "More filters"; a change applies at once, as the sort's does --}
+          {!-- the editor's own rows, shown here instead of in "Filters" --}
           <div class="flex flex-col gap-0" data-role="feed_top_filters">
             <StatefulComponent
               id={"feed_preferences_top_#{@feed_name}"}
@@ -76,75 +98,101 @@
             />
           </div>
       {/case}
+      <div class="flex flex-wrap items-center" data-role="feed_advanced_filters_wrapper">
+        {!-- `min-w-0` holds the editor to the widget's width: as a flex item it would grow to its longest line --}
+        <Bonfire.UI.Common.OpenExpanderLive
+          parent_id={"feed_filters_#{@feed_name}"}
+          modal_assigns={Bonfire.UI.Social.FeedControlsLive.feed_filters_modal_assigns(assigns)}
+          open_modal_wrapper_class="contents"
+          open_btn_wrapper_class="order-first block w-full rounded-selector focus-ring"
+          expander_wrapper_class="basis-full min-w-0"
+          open_btn_class="feed-filter-summary text-sm"
+          caret_class="hidden"
+        >
+          <:open_btn :let={show: show}>
+            <span data-role="feed_advanced_filters" class="flex w-full items-center justify-between gap-3">
+              <span data-role="row_label" class="text-muted">{l("Filters")}</span>
+              <span class="flex items-center gap-2">
+                {#case Bonfire.UI.Social.WidgetCustomizeFeedLive.changed_count(
+                    @feed_filters,
+                    @defaults,
+                    Bonfire.UI.Social.WidgetCustomizeFeedLive.more_sections(@hide_filters, @top_sections),
+                    current_user_id(@__context__)
+                  )}
+                  {#match count when count == 0 or show}
+                  {#match count}
+                    <span
+                      data-role="feed_advanced_filters_count"
+                      aria-hidden="true"
+                      class="rounded-full bg-fill-strong px-1.5 text-xs text-base-content"
+                    >{count}</span>
+                    <span class="sr-only">{lp("(%{count} in use)", "(%{count} in use)", count, count: count)}</span>
+                {/case}
+                <span
+                  data-role="row_caret"
+                  aria-hidden="true"
+                  class={
+                    "text-lg text-muted transition-transform duration-150 motion-reduce:transition-none",
+                    "rotate-90": show
+                  }
+                >›</span>
+              </span>
+            </span>
+          </:open_btn>
+          <:default>
+            {!-- one editor per group; each applies only what it changed --}
+            {#for {group, title, sections} <-
+                Bonfire.UI.Social.WidgetCustomizeFeedLive.section_groups(
+                  Bonfire.UI.Social.WidgetCustomizeFeedLive.more_sections(@hide_filters, @top_sections)
+                )}
+              <h3 class="pt-3 pb-1 text-xs text-muted">{title}</h3>
+              <StatefulComponent
+                id={"feed_preferences_#{group}_#{@feed_name}"}
+                module={Bonfire.UI.Social.FeedFiltersModalContentLive}
+                show_reset={false}
+                apply_on_change
+                sections={sections}
+                {...Bonfire.UI.Social.FeedControlsLive.feed_filters_modal_assigns(assigns)}
+              />
+            {/for}
+          </:default>
+        </Bonfire.UI.Common.OpenExpanderLive>
+      </div>
       <div
-        class="mt-1.5 flex flex-wrap items-center gap-x-3 border-t border-divider pt-1"
-        data-role="feed_advanced_filters_wrapper"
+        :if={@changed?}
+        class="flex flex-wrap items-center justify-between gap-x-3"
+        data-role="feed_preferences_footer"
       >
-        {!-- Both actions share one line. The expander's wrappers are `contents`, so its toggle stays on that
-             line and only its expanded editor (`basis-full`) wraps onto a full-width line below; an opened
-             save form takes the full width the same way. --}
+        {!-- the focus moves to the widget, as the button leaves once there is nothing to reset --}
+        <button
+          id={"feed_reset_#{@feed_name}"}
+          type="button"
+          class="feed-filter-summary text-sm text-muted"
+          aria-label={l("Reset feed preferences")}
+          phx-click={JS.push("reset_preferences", target: @myself) |> JS.focus(to: "##{@id}")}
+        >{l("Reset")}</button>
         <div
-          :if={@can_save && current_user(@__context__) && @default_preferences &&
-            preferences_changed?(@feed_filters, @default_preferences)}
+          :if={@can_save && current_user(@__context__)}
           class="min-w-0 has-[details[open]]:basis-full"
         >
           <Bonfire.UI.Social.SaveFeedPresetLive
             id={"#{@id}_save_custom_feed"}
             event_target={@event_target}
             show_icon={false}
-            summary_class="-ml-2 flex min-h-11 cursor-pointer items-center whitespace-nowrap rounded-selector px-2 text-sm font-medium text-primary transition-colors duration-150 ease-out hover:bg-primary/5 motion-reduce:transition-none focus-ring"
+            summary_class="feed-filter-summary text-sm font-medium text-primary"
           />
         </div>
-        {!-- was `expander_wrapper_class="basis-full"`: as a flex item the editor's minimum width defaulted to its content's widest unbreakable line (a long type label beside its Only/Include/Hide control), so it grew wider than the sidebar, which clipped its right side and the Apply button. `min-w-0` holds it to the sidebar's width, as the save form beside it already does. --}
-        <Bonfire.UI.Common.OpenExpanderLive
-          parent_id={"feed_filters_#{@feed_name}"}
-          modal_assigns={Bonfire.UI.Social.FeedControlsLive.feed_filters_modal_assigns(assigns)}
-          open_modal_wrapper_class="contents"
-          open_btn_wrapper_class="block w-full rounded-selector focus-ring"
-          expander_wrapper_class="basis-full min-w-0 order-first"
-          open_btn_class="-mx-2 flex min-h-11 cursor-pointer items-center rounded-selector px-2 text-sm text-muted transition-colors duration-150 ease-out hover:bg-fill hover:text-base-content motion-reduce:transition-none"
-          caret_class="hidden"
+      </div>
+      <div :if={@manage_link} data-role="feed_menu_manage">
+        {!-- opens at this feed's row, where its default, tab and subscribe actions are --}
+        <LinkLive
+          to={"#{~p"/settings/user/feeds"}#feed-preset-#{@feed_name}"}
+          opts={[id: "feed-menu-manage"]}
+          class="feed-filter-summary text-sm text-muted"
         >
-          {!-- the opened rows sit above (`order-first`), so the toggle stays under the pointer --}
-          <:open_btn :let={show: show}>
-            <span data-role="feed_advanced_filters" class="flex w-full items-center justify-between gap-3">
-              {#if show}
-                <span>{l("Fewer filters")}</span>
-                <#Icon iconify="ph:caret-up" class="size-3.5" />
-              {#else}
-                <span>{l("More filters")}</span>
-                <span class="flex items-center gap-2">
-                  {#case Bonfire.UI.Social.WidgetCustomizeFeedLive.changed_count(
-                      @feed_filters,
-                      @default_filters || @default_preferences,
-                      Bonfire.UI.Social.WidgetCustomizeFeedLive.more_sections(@hide_filters, @top_sections),
-                      current_user_id(@__context__)
-                    )}
-                    {#match 0}
-                    {#match count}
-                      <span
-                        data-role="feed_advanced_filters_count"
-                        aria-hidden="true"
-                        class="rounded-full bg-fill-strong px-1.5 text-xs text-base-content"
-                      >{count}</span>
-                      <span class="sr-only">{lp("(%{count} in use)", "(%{count} in use)", count, count: count)}</span>
-                  {/case}
-                  <#Icon iconify="ph:caret-down" class="size-3.5" />
-                </span>
-              {/if}
-            </span>
-          </:open_btn>
-          <:default>
-            <StatefulComponent
-              id={"feed_preferences_details_#{@feed_name}"}
-              module={Bonfire.UI.Social.FeedFiltersModalContentLive}
-              show_reset={false}
-              apply_on_change
-              sections={Bonfire.UI.Social.WidgetCustomizeFeedLive.more_sections(@hide_filters, @top_sections)}
-              {...Bonfire.UI.Social.FeedControlsLive.feed_filters_modal_assigns(assigns)}
-            />
-          </:default>
-        </Bonfire.UI.Common.OpenExpanderLive>
+          <span>{l("Manage feeds")}</span>
+          <span aria-hidden="true" class="text-lg">›</span>
+        </LinkLive>
       </div>
     </div>
   </Bonfire.UI.Common.WidgetBlockLive>

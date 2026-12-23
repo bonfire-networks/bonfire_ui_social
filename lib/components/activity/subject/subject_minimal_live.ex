@@ -14,8 +14,6 @@ defmodule Bonfire.UI.Social.Activity.SubjectMinimalLive do
   prop object, :any, default: nil
   prop object_id, :any, default: nil
   prop peered, :any, default: nil
-  # the reacting actor's own peered (@peered describes the object's creator)
-  prop subject_peered, :any, default: nil
   # prop reply_to_id, :any, default: nil
 
   @doc "Whose notification this is about (`Bonfire.Social.Notifications.about_id/2`): the id its category's `for_object`/`other` wording is decided on, in place of the object's."

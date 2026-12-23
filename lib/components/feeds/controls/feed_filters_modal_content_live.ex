@@ -70,7 +70,7 @@ defmodule Bonfire.UI.Social.FeedFiltersModalContentLive do
   @doc "Whether the sort row offers sorting by when things happen even with no Happening filter, for a host that lists only things with dates (eg. the events page)."
   prop starts_sort, :boolean, default: false
 
-  @doc "Whether each change applies at once, with no Apply button, as the sort and the switches of the customize-feed widget do, for the rows it shows above its \"More filters\"."
+  @doc "Whether each change applies at once, with no Apply button, as the sort and the switches of the customize-feed widget do, for the rows it shows above its \"Filters\"."
   prop apply_on_change, :boolean, default: false
 
   # prop sections, :list, default: Keyword.keys(@filter_fields)
@@ -691,6 +691,13 @@ defmodule Bonfire.UI.Social.FeedFiltersModalContentLive do
     end
   end
 
+  @doc "A choice of the \"Posted\" row in one word, as the five share one line (screen readers get `TimeControlLive.default_options/0`'s label)."
+  def time_range_short_label(1), do: l("Today")
+  def time_range_short_label(7), do: l("Week")
+  def time_range_short_label(30), do: l("Month")
+  def time_range_short_label(365), do: l("Year")
+  def time_range_short_label(0), do: l("All")
+
   @doc "The choices of the \"Older than\" row, as `{days, label}`, with `nil` for any age. Limitations: fixed periods only; for another number of days set `time_limit_before` in the filters directly."
   def time_before_options,
     do: [
@@ -927,7 +934,7 @@ defmodule Bonfire.UI.Social.FeedFiltersModalContentLive do
       |> assign(:pending_filters, updated)
       |> assign_derived()
 
-    # the people pickers send their empty selection as they mount: applying it would reload the feed whenever "More filters" opens
+    # the people pickers send their empty selection as they mount: applying it would reload the feed whenever "Filters" opens
     if socket.assigns[:apply_on_change] and updated != pending,
       do: apply_pending(socket),
       else: socket

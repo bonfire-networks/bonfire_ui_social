@@ -34,9 +34,9 @@ defmodule Bonfire.UI.Social.Feeds.MyBoostsFeedTest do
 
   defp filter_by_noctilucent(session) do
     session
-    |> click_button("[data-role=open_modal]", "More filters")
+    |> click_button("[data-role=open_modal]", "Filters")
     |> fill_in("Hashtags", with: "noctilucent")
-    # "More filters" applies each change at once: this only waits for the feed to reload
+    # "Filters" applies each change at once: this only waits for the feed to reload
     |> wait_async()
   end
 
@@ -56,7 +56,7 @@ defmodule Bonfire.UI.Social.Feeds.MyBoostsFeedTest do
     |> assert_has("[data-role=feed_advanced_filters]")
     |> refute_has("input[name='scope[replies]']")
     |> refute_has("input[name='scope[boosts]']")
-    |> click_button("[data-role=open_modal]", "More filters")
+    |> click_button("[data-role=open_modal]", "Filters")
     |> assert_has("[data-row=hashtags]")
     |> refute_has("[data-row=activity_types]")
     |> refute_has("[data-row=hide_own]")
@@ -87,7 +87,7 @@ defmodule Bonfire.UI.Social.Feeds.MyBoostsFeedTest do
     |> visit("/settings/user/feeds")
     |> visit(Bonfire.UI.Social.FeedNavigation.build_path(name))
     |> wait_async()
-    |> assert_has("#feed-description-title", text: name)
+    |> assert_has("h1[data-role=page_title]", text: name)
     |> assert_has("[data-id=object_body]", text: "about #noctilucent boosts")
     |> refute_other_boosts()
   end

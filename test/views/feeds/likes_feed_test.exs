@@ -125,7 +125,7 @@ defmodule Bonfire.UI.Social.Feeds.LikesFeed.Test do
 
     defp filter_by_noctilucent(session) do
       session
-      |> click_button("[data-role=open_modal]", "More filters")
+      |> click_button("[data-role=open_modal]", "Filters")
       |> fill_in("Hashtags", with: "noctilucent")
       |> wait_async()
     end
@@ -146,7 +146,7 @@ defmodule Bonfire.UI.Social.Feeds.LikesFeed.Test do
       |> assert_has("[data-role=feed_advanced_filters]")
       |> refute_has("input[name='scope[replies]']")
       |> refute_has("input[name='scope[boosts]']")
-      |> click_button("[data-role=open_modal]", "More filters")
+      |> click_button("[data-role=open_modal]", "Filters")
       |> assert_has("[data-row=hashtags]")
       |> refute_has("[data-row=activity_types]")
       |> refute_has("[data-row=hide_own]")
@@ -177,7 +177,7 @@ defmodule Bonfire.UI.Social.Feeds.LikesFeed.Test do
       |> visit("/settings/user/feeds")
       |> visit(Bonfire.UI.Social.FeedNavigation.build_path(name))
       |> wait_async()
-      |> assert_has("#feed-description-title", text: name)
+      |> assert_has("h1[data-role=page_title]", text: name)
       |> assert_has("[data-id=object_body]", text: "about #noctilucent clouds")
       |> refute_other_likes()
     end

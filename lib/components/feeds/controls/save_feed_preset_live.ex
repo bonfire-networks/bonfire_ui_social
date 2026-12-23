@@ -4,7 +4,7 @@ defmodule Bonfire.UI.Social.SaveFeedPresetLive do
   prop id, :string, default: "save_feed_preset"
   prop event_target, :any, required: true
 
-  @doc "Show the bookmark icon before the \"Save as custom feed\" label."
+  @doc "Show the bookmark icon before the \"Save feed\" label."
   prop show_icon, :boolean, default: true
 
   prop summary_class, :css_class,

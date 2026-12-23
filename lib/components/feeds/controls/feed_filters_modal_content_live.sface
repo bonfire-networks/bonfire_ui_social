@@ -108,8 +108,8 @@
     </Bonfire.UI.Common.FeedFilterRowLive>
 
     <div :if={:hide_own in @sections and current_user_id(@__context__)} data-row="hide_own">
-      <label class="flex min-h-10 [@media(pointer:coarse)]:min-h-11 cursor-pointer items-center justify-between gap-3">
-        <span class="text-sm font-normal text-muted">{l("Hide my own activities")}</span>
+      <label class="feed-filter-summary">
+        <span data-role="row_label" class="text-sm font-normal text-muted">{l("Hide my own activities")}</span>
         <input
           id={"feed_filter_hide_own_activities_#{@feed_name || "custom"}"}
           type="checkbox"
@@ -275,25 +275,35 @@
       active={Bonfire.UI.Social.FeedFiltersModalContentLive.section_active?(:time_range, @pending_filters)}
       value={Bonfire.UI.Social.FeedFiltersModalContentLive.time_range_summary(@pending_filters)}
     >
-      <div class="pb-3 flex flex-wrap gap-2">
-        <p class="w-full text-xs text-muted">{l("When it was posted")}</p>
-        {#for {days, label} <- Bonfire.UI.Social.TimeControlLive.default_options()}
-          <button
-            type="button"
-            phx-click="set_filter"
-            phx-value-time_limit={days}
-            phx-target={@myself}
-            class={
-              "btn btn-sm",
-              "btn-primary":
-                e(@pending_filters, :time_limit, 0) == days or
-                  (days == 0 and is_nil(e(@pending_filters, :time_limit, nil)))
-            }
-          >
-            {label}
-          </button>
-        {/for}
-      </div>
+      {!-- not recovered: a reconnect would apply it again and reload the feed --}
+      <form
+        id={"#{@id}_time_range_form"}
+        phx-change="set_filter"
+        phx-auto-recover="ignore"
+        phx-target={@myself}
+        class="pb-3 flex flex-col gap-2"
+      >
+        <p class="text-xs text-muted">{l("When it was posted")}</p>
+        {!-- segmented as the "Nearby" row's distances --}
+        <fieldset class="flex gap-0.5 p-0.5 rounded-full bg-fill-strong" data-role="time_range_options">
+          <legend class="sr-only">{l("When it was posted")}</legend>
+          {#for {days, label} <- Bonfire.UI.Social.TimeControlLive.default_options()}
+            <label class="cursor-pointer flex-1 min-w-0">
+              <input
+                type="radio"
+                name="time_limit"
+                value={days}
+                checked={(e(@pending_filters, :time_limit, nil) || 0) == days}
+                class="peer sr-only"
+              />
+              <span class="flex items-center justify-center h-8 px-2 rounded-full type-meta text-muted truncate transition-colors duration-150 hover:text-base-content peer-checked:bg-base-100 peer-checked:text-base-content peer-checked:font-medium peer-checked:shadow-sm peer-focus-visible:outline-2 peer-focus-visible:outline-primary">
+                <span aria-hidden="true">{Bonfire.UI.Social.FeedFiltersModalContentLive.time_range_short_label(days)}</span>
+                <span class="sr-only">{label}</span>
+              </span>
+            </label>
+          {/for}
+        </fieldset>
+      </form>
     </Bonfire.UI.Common.FeedFilterRowLive>
 
     {!-- only for hosts that list it in `sections` (eg. the bulk delete): items older than a number of days --}

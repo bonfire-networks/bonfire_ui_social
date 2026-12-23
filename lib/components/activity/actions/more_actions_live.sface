@@ -48,6 +48,20 @@
     />
   </li>
 
+  {!-- shown by the `Translate` hook (translate.js) for a post whose language isn't known --}
+  <li
+    id={deterministic_dom_id(__MODULE__, id(@activity) || id(@object), "translate", @parent_id)}
+    phx-update="ignore"
+    data-role="translate_menu_item"
+    data-object-id={id(@object)}
+    style="display: none;"
+  >
+    <button type="button" class="flex items-center gap-3 text-sm text-base-content w-full">
+      <#Icon iconify="ph:translate-fill" class="size-4 shrink-0 text-muted" />
+      <span class="flex-1 text-left truncate">{l("Translate")}</span>
+    </button>
+  </li>
+
   {!-- remote actions of the thread's main post, also for guests --}
   {#case @viewing_main_object && e(@object, :peered, :canonical_uri, nil)}
     {#match canonical_uri when is_binary(canonical_uri)}

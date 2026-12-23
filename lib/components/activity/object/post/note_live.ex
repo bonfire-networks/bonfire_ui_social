@@ -23,11 +23,37 @@ defmodule Bonfire.UI.Social.Activity.NoteLive do
   @doc "A warning that replaces the post's own one (eg. \"Hidden by filters\" for a post matching keywords the viewer hides behind a warning). It is always closed, and the post's title and summary move inside with the body, so nothing of it shows before it is opened"
   prop cw_label, :string, default: nil
 
+  # nil when the warning hides no media. When it does, the post gets a Show even with no text
+  prop media_count, :integer, default: nil
+
   def preloads(),
     do: [
       :post_content,
       :language
     ]
+
+  @doc """
+  Whether a reply shown here has the post it replies to as quiet context above it, rather than as a full card.
+
+      iex> reply_context_in?(:feed)
+      true
+      iex> reply_context_in?(:thread)
+      false
+  """
+  def reply_context_in?(showing_within), do: showing_within in [nil, :feed, :profile]
+
+  @doc """
+  Whether this is the post shown above a reply as its context (see `reply_context_in?/1`), rather than a card of its own or a quoted post.
+
+      iex> reply_parent?("01ACTIVITY", :feed)
+      true
+      iex> reply_parent?("01ACTIVITY", :quote_preview)
+      false
+      iex> reply_parent?(nil, :feed)
+      false
+  """
+  def reply_parent?(activity_inception, showing_within),
+    do: !!activity_inception and reply_context_in?(showing_within)
 
   def post_content(object) do
     e(object, :post_content, nil) || object

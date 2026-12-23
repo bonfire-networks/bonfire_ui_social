@@ -23,7 +23,7 @@ defmodule Bonfire.UI.Social.SetFilterAtomsTest do
   test "pushing `set_filter` with a never-seen key does not create an atom", %{conn: conn} do
     {:ok, view, _html} = live(conn, "/feed/my")
 
-    html = view |> element("[data-role=open_modal]", "More filters") |> render_click()
+    html = view |> element("[data-role=open_modal]", "Filters") |> render_click()
 
     control = "[id^=feed_filter_hide_own_activities][phx-click=set_filter]"
     assert has_element?(view, control), "control: the filters editor is on the page"

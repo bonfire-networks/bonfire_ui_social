@@ -13,7 +13,7 @@ defmodule Bonfire.UI.Social.Feeds.OriginControlTest do
   defp open_filters(session) do
     session
     |> wait_async()
-    |> click_button("[data-role=open_modal]", "More filters")
+    |> click_button("[data-role=open_modal]", "Filters")
   end
 
   test "the Local feed shows its origin as fixed to this instance", %{conn: conn} do

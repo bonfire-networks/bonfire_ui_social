@@ -75,4 +75,27 @@ defmodule Bonfire.UI.Social.FeedPreferencesTest do
     assert navigated.assigns.feed_name == :remote
     assert navigated.assigns.feed_filters.sort_order == :desc
   end
+
+  test "after a reset, what the feed loads is the new default, even if it first loaded with another time limit" do
+    # as when it reopened at a saved reading position
+    socket = %Phoenix.LiveView.Socket{
+      assigns: %{
+        __changed__: %{},
+        # events are for signed-in users
+        __context__: %{current_user: %{id: "me"}},
+        event_target: "#local_feed",
+        reset_revision: 0,
+        feed_filters: %{time_limit: 0, exclude_activity_types: [:boost]},
+        default_preferences: %{time_limit: 0}
+      }
+    }
+
+    assert @widget.preferences_changed?(socket.assigns.feed_filters, socket.assigns.default_preferences)
+
+    {:noreply, reset} = @widget.handle_event("reset_preferences", %{}, socket)
+    refute @widget.preferences_changed?(reset.assigns.feed_filters, reset.assigns.default_preferences)
+
+    {:ok, loaded} = @widget.update(%{preferences: %{feed_filters: %{time_limit: 30}}}, reset)
+    refute @widget.preferences_changed?(loaded.assigns.feed_filters, loaded.assigns.default_preferences)
+  end
 end

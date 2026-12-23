@@ -325,7 +325,7 @@
                                               live_handler={Bonfire.Social.Feeds}
                                               page_info={@page_info || @previous_page_info}
                                               cursor={end_cursor || final_end_cursor || previous_end_cursor}
-                                              infinite_scroll={infinite_scroll == true}
+                                              infinite_scroll={autoload_older?(infinite_scroll, @feed_count, previous_end_cursor)}
                                               target={@myself}
                                               hide_guest_fallback={@hide_guest_fallback}
                                               label={l("Show older activities")}
@@ -342,8 +342,8 @@
                                               <button
                                                 id={"#{@id}_load_all_time"}
                                                 data-id="load_all_time"
-                                                phx-hook={if infinite_scroll == true, do: "Bonfire.UI.Common.LoadMoreLive#LoadMore"}
-                                                phx-scroll={if infinite_scroll == true, do: "set_filter"}
+                                                phx-hook={if autoload_older?(infinite_scroll, @feed_count, previous_end_cursor), do: "Bonfire.UI.Common.LoadMoreLive#LoadMore"}
+                                                phx-scroll={if autoload_older?(infinite_scroll, @feed_count, previous_end_cursor), do: "set_filter"}
                                                 class="inline-flex min-h-11 items-center justify-center gap-2 rounded-selector border-0 bg-transparent px-3 py-2 text-sm font-medium text-primary cursor-pointer hover:bg-primary/5 after:content-['↓'] phx-click-loading:after:hidden phx-scroll-loading:after:hidden"
                                                 phx-click="set_filter"
                                                 phx-value-time_limit={0}

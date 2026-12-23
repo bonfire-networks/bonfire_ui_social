@@ -328,7 +328,12 @@ defmodule Bonfire.UI.Social.FeedLive do
 
   def update(%{reset_preferences: true}, socket) do
     filters = LiveHandler.preset_canonical_filters(feed_name(assigns(socket)), assigns(socket))
-    {:noreply, socket} = reload(filters, socket, true)
+    socket = reload_without_notifying(filters, socket, true)
+
+    # if it loads later, `update/2` announces them
+    if announce_filters?(%{loading: true}, assigns(socket)),
+      do: notify_filter_changes(assigns(socket))
+
     {:ok, socket}
   end
 
@@ -339,7 +344,7 @@ defmodule Bonfire.UI.Social.FeedLive do
     time_section :lv_feed_component do
       {:ok, updated_socket} = do_update(assigns, socket)
 
-      if updated_socket.assigns[:feed_filters] != socket.assigns[:feed_filters] do
+      if announce_filters?(assigns(socket), assigns(updated_socket)) do
         notify_filter_changes(assigns(updated_socket))
       end
 
@@ -766,6 +771,26 @@ defmodule Bonfire.UI.Social.FeedLive do
   #    |> assign(selected_tab: tab)
   #    |> LiveHandler.insert_feed(LiveHandler.feed_assigns_maybe_async(tab, socket))}
   # end
+
+  @doc """
+  Whether the page should hear about this feed's filters after an update: when they changed or have just finished loading. Not while they load, without the preset's own filters: the feed preferences take the first filters they hear of as the feed's defaults.
+
+      iex> Bonfire.UI.Social.FeedLive.announce_filters?(%{}, %{loading: true, feed_filters: %{feed_name: :local}})
+      false
+
+      iex> Bonfire.UI.Social.FeedLive.announce_filters?(%{loading: true, feed_filters: %{feed_name: :local}}, %{loading: false, feed_filters: %{feed_name: :local, origin: :local}})
+      true
+
+      iex> Bonfire.UI.Social.FeedLive.announce_filters?(%{loading: true, feed_filters: %{}}, %{loading: false, feed_filters: %{}})
+      true
+
+      iex> Bonfire.UI.Social.FeedLive.announce_filters?(%{loading: false, feed_filters: %{}}, %{loading: false, feed_filters: %{}})
+      false
+  """
+  def announce_filters?(before, now) do
+    now[:loading] != true and
+      (before[:loading] == true or now[:feed_filters] != before[:feed_filters])
+  end
 
   defp notify_filter_changes(%{notify_filter_changes: true} = assigns) do
     send(self(), {:feed_filters_changed, assigns.id, assigns.feed_name, assigns.feed_filters})
@@ -1244,6 +1269,12 @@ defmodule Bonfire.UI.Social.FeedLive do
         socket,
         reset \\ true
       ) do
+    socket = reload_without_notifying(feed_filters, socket, reset)
+    notify_filter_changes(assigns(socket))
+    {:noreply, socket}
+  end
+
+  defp reload_without_notifying(feed_filters, socket, reset) do
     # need to reload feed so streams are updated
 
     assigns = assigns(socket)
@@ -1283,9 +1314,7 @@ defmodule Bonfire.UI.Social.FeedLive do
       )
       |> debug("reload with feed_assigns")
 
-    socket = LiveHandler.insert_feed(socket, feed_assigns, reset: reset)
-    notify_filter_changes(assigns(socket))
-    {:noreply, socket}
+    LiveHandler.insert_feed(socket, feed_assigns, reset: reset)
   end
 
   defp set_type(include_field, exclude_field, type, value, socket) do
@@ -1393,6 +1422,24 @@ defmodule Bonfire.UI.Social.FeedLive do
       socket
     end
   end
+
+  @doc """
+  Whether "Show older activities" fires on scroll: only with infinite scroll on auto, and not on an empty feed, where it is in view at once and would undo the time range the reader just chose. An empty page after others (it has a previous cursor) isn't an empty feed.
+
+      iex> Bonfire.UI.Social.FeedLive.autoload_older?(true, 3, nil)
+      true
+
+      iex> Bonfire.UI.Social.FeedLive.autoload_older?(true, 0, nil)
+      false
+
+      iex> Bonfire.UI.Social.FeedLive.autoload_older?(true, 0, "cursor")
+      true
+
+      iex> Bonfire.UI.Social.FeedLive.autoload_older?(:preload, 3, nil)
+      false
+  """
+  def autoload_older?(infinite_scroll, feed_count, previous_cursor),
+    do: infinite_scroll == true and (feed_count not in [nil, 0] or not is_nil(previous_cursor))
 
   # a popularity sort can't go past the max window (asking for none gets it), so once there, "Show older" would only reload the same window
   defp can_widen_window?(filters, time_limit) do
