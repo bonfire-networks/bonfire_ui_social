@@ -19,6 +19,14 @@ defmodule Bonfire.UI.Social.RestrictedContentLiveTest do
 
   @group %{profile: %{name: "Knitters"}}
 
+  # with the screen off and no wording set, whatever the flavour's config says: a test that needs them sets its own
+  setup do
+    previous = Config.get([RestrictedContentLive], nil, :bonfire_ui_social)
+    on_exit(fn -> Config.put([RestrictedContentLive], previous, :bonfire_ui_social) end)
+    Config.put([RestrictedContentLive], [], :bonfire_ui_social)
+    :ok
+  end
+
   defp render_restricted(assigns) do
     render_component(
       &RestrictedContentLive.render/1,

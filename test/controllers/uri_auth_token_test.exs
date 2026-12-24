@@ -72,6 +72,9 @@ defmodule Bonfire.UI.Social.URIAuthTokenTest do
   end
 
   describe "the ics feed" do
+    if !Bonfire.Common.Extend.extension_enabled?(:bonfire_gatherings),
+      do: @tag(skip: "the calendar format is in `bonfire_gatherings`")
+
     test "a token loads the calendar as that user", %{me: me} do
       assert_raise(Bonfire.Fail, fn -> get(conn(), "/feed/my/feed.ics") end)
 
@@ -347,18 +350,24 @@ defmodule Bonfire.UI.Social.URIAuthTokenTest do
         |> Phoenix.LiveViewTest.render()
         |> Floki.parse_document!()
 
+      # the modal has a calendar link only with the events extension
+      calendar =
+        if Bonfire.Common.Extend.extension_enabled?(:bonfire_gatherings),
+          do: ["a[href^='webcal://'][href*='/feed/bookmarks/']"],
+          else: []
+
       tokens =
-        for selector <- [
-              "a[type='application/rss+xml'][href*='/feed/bookmarks/']",
-              "a[type='application/atom+xml'][href*='/feed/bookmarks/']",
-              "a[href^='webcal://'][href*='/feed/bookmarks/']"
-            ] do
+        for selector <-
+              [
+                "a[type='application/rss+xml'][href*='/feed/bookmarks/']",
+                "a[type='application/atom+xml'][href*='/feed/bookmarks/']"
+              ] ++ calendar do
           href = html |> Floki.find(selector) |> Floki.attribute("href") |> List.first()
           assert href, "no link for #{selector}"
           URI.decode_query(URI.parse(href).query)["token"]
         end
 
-      assert [token, token, token] = tokens
+      assert [token] = Enum.uniq(tokens)
       assert is_binary(token)
     end
 

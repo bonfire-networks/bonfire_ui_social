@@ -38,6 +38,9 @@ defmodule Bonfire.UI.Social.FeedFiltersModal.Test do
     |> refute_has("[data-id=widget_customize_feed]")
   end
 
+  if !Bonfire.Common.Extend.extension_enabled?(:bonfire_ui_groups),
+    do: @tag(skip: "opens a group's page, which needs `bonfire_ui_groups`")
+
   test "group pages have no customize-feed widget", %{
     conn: conn,
     user: user
