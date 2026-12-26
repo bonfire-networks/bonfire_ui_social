@@ -86,6 +86,15 @@ defmodule Bonfire.UI.Social.FederationStatusCancelReasonsTest do
     refute html =~ ":not_allowed"
   end
 
+  test "a job cancelled because a host has a private address says so", %{conn: conn} do
+    cancelled_job({:cancel, :reserved_address})
+
+    html = status_page(conn)
+
+    assert html =~ "resolves to a private or reserved network address"
+    refute html =~ "reserved_address"
+  end
+
   test "a job cancelled for having no recipient here shows the refusal's message", %{conn: conn} do
     cancelled_job(
       {:cancel, {:recipient_not_found, Bonfire.Fail.get_error_msg(:recipient_not_found)}}

@@ -730,6 +730,12 @@ defmodule Bonfire.UI.Social.BackgroundProcessingStatusLive do
   defp cancel_reason("not_allowed"),
     do: l("This instance does not federate with the origin, so the activity was refused")
 
+  defp cancel_reason("reserved_address"),
+    do:
+      l(
+        "The remote host resolves to a private or reserved network address, so this instance did not connect to it"
+      )
+
   defp cancel_reason("remote_refused"), do: l("The remote instance refused the request")
 
   defp cancel_reason("no_federation_module_match"),
