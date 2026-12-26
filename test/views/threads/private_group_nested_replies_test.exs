@@ -66,7 +66,7 @@ defmodule Bonfire.UI.Social.PrivateGroupNestedRepliesTest do
     {:ok, view, _html} = live(conn, "/discussion/#{id(root)}")
 
     # let the async preloads land, as they would in a browser, since `published_in` is read from them
-    Process.sleep(1000)
+    live_async_wait(view)
     render(view)
     view
   end

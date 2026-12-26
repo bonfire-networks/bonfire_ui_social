@@ -196,7 +196,7 @@ defmodule Bonfire.UI.Social.ReplyContextIdRegressionTest do
       assert render(view) =~ "group context post"
 
       # let async (:async_actions-mode) update_many preloads land, as they would in dev
-      Process.sleep(1000)
+      live_async_wait(view)
       render(view)
 
       view
