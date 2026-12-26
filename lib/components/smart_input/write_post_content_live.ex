@@ -50,6 +50,7 @@ defmodule Bonfire.UI.Social.WritePostContentLive do
 
   prop custom_emojis, :any, default: []
   prop quoted_url, :string, default: nil
+  prop quoted_object, :any, default: nil
   # Classes to customize the smart input appearance
   prop textarea_container_class, :css_class
   prop textarea_container_class_alpine, :string

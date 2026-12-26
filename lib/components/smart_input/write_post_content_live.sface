@@ -12,6 +12,7 @@
   <form
     as={:post}
     phx-change="Bonfire.UI.Common.SmartInput:validate"
+    phx-auto-recover="Bonfire.UI.Common.SmartInput:recover"
     phx-submit={JS.push(handler(e(@smart_input_opts, :create_object_type, nil)))
     |> Bonfire.UI.Common.SmartInput.LiveHandler.submitting()}
     action={"/LiveHandler/" <> handler(e(@smart_input_opts, :create_object_type, nil))}
@@ -26,6 +27,7 @@
     {!-- Carries the URL of a quoted post (Mastodon-style quote widget); the
          post handler passes it to `prepare_post_attrs` as `:append_url`. --}
     <input :if={@quoted_url not in [nil, ""]} type="hidden" name="quoted_url" value={@quoted_url}>
+    <input :if={@quoted_object} type="hidden" name="smart_input_opts[quoted_object]" value={id(@quoted_object)}>
     {#if e(@smart_input_opts, :create_object_type, nil) in [:message, "message"] ||
         e(@smart_input_opts, :recipients_editable, nil)}
       <Bonfire.UI.Common.SelectRecipientsLive
