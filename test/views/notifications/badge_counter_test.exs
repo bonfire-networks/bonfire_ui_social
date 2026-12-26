@@ -112,9 +112,6 @@ defmodule Bonfire.UI.Social.BadgeCounter.Test do
         |> assert_has("[data-id='unseen_count']")
         |> assert_has("[id^=unseen_count_]")
 
-      # Give the async task time to complete and store in PersistentLive
-      Process.sleep(1000)
-
       # Navigate to another page — should use cached count (CACHE HIT)
       session
       |> visit("/dashboard")
