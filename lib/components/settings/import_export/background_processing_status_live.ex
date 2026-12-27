@@ -451,9 +451,11 @@ defmodule Bonfire.UI.Social.BackgroundProcessingStatusLive do
   defp format_job(job, users_by_identifier, media_urls) do
     op_code = job_op(job)
     op_type = format_operation_type(op_code, job.args["scope"])
+
     identifier =
       ActivityPub.Federator.Worker.identifier(job.args) ||
         Map.get(media_urls, job.args["media_id"])
+
     target_user = if identifier, do: Map.get(users_by_identifier, identifier)
 
     # Extract error for special handling
