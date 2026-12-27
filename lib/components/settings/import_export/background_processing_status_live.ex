@@ -202,13 +202,6 @@ defmodule Bonfire.UI.Social.BackgroundProcessingStatusLive do
     |> Map.put(:queue, type_group_queues(type_group))
   end
 
-  defp identifier(%{"identifier" => identifier}), do: identifier
-  defp identifier(%{"id" => identifier}), do: identifier
-  defp identifier(%{"activity_id" => identifier}), do: identifier
-  defp identifier(%{"activity" => %{"id" => identifier}}), do: identifier
-  defp identifier(%{"params" => %{"id" => identifier}}), do: identifier
-  defp identifier(_), do: nil
-
   defp fetch_users_by_identifiers(identifiers) when identifiers != [] do
     # Try to fetch users by username first, but only for string identifiers
     string_identifiers = Enum.filter(identifiers, &is_binary/1)
@@ -409,7 +402,7 @@ defmodule Bonfire.UI.Social.BackgroundProcessingStatusLive do
     # Extract all identifiers for batch user lookup
     identifiers =
       jobs
-      |> Enum.map(&identifier/1)
+      |> Enum.map(&ActivityPub.Federator.Worker.identifier/1)
       |> debug("idds")
       |> Enum.reject(&is_nil/1)
       |> Enum.uniq()
@@ -458,7 +451,9 @@ defmodule Bonfire.UI.Social.BackgroundProcessingStatusLive do
   defp format_job(job, users_by_identifier, media_urls) do
     op_code = job_op(job)
     op_type = format_operation_type(op_code, job.args["scope"])
-    identifier = identifier(job.args) || Map.get(media_urls, job.args["media_id"])
+    identifier =
+      ActivityPub.Federator.Worker.identifier(job.args) ||
+        Map.get(media_urls, job.args["media_id"])
     target_user = if identifier, do: Map.get(users_by_identifier, identifier)
 
     # Extract error for special handling
