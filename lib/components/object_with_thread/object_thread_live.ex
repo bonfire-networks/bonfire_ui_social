@@ -47,13 +47,13 @@ defmodule Bonfire.UI.Social.ObjectThreadLive do
   def update(%{post_id: id} = assigns, %{assigns: %{object: %{id: previously_loaded}}} = socket)
       when is_binary(id) and id == previously_loaded do
     debug(previously_loaded, "post previously_loaded")
-    {:ok, assign(socket, Enums.filter_empty(assigns, []))}
+    {:ok, assign_keeping_loaded(socket, assigns)}
   end
 
   def update(%{object_id: id} = assigns, %{assigns: %{object: %{id: previously_loaded}}} = socket)
       when is_binary(id) and id == previously_loaded do
     debug(previously_loaded, "object previously_loaded")
-    {:ok, assign(socket, Enums.filter_empty(assigns, []))}
+    {:ok, assign_keeping_loaded(socket, assigns)}
   end
 
   def update(assigns, socket) do
@@ -73,6 +73,11 @@ defmodule Bonfire.UI.Social.ObjectThreadLive do
         error(other)
         {:ok, socket}
     end
+  end
+
+  # For the object already shown, whoever renders this again hands over what they had before it was loaded here, so the loaded object and activity are kept
+  defp assign_keeping_loaded(socket, assigns) do
+    assign(socket, Enums.filter_empty(Map.drop(assigns, [:object, :activity]), []))
   end
 
   # When used as the preview modal (`check_object_boundary` set by

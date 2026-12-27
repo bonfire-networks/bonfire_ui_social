@@ -175,6 +175,64 @@ defmodule Bonfire.UI.Social.SaveCustomFeedTest do
   defp public_post!(author, text),
     do: Bonfire.Posts.Fake.fake_post!(author, "public", %{post_content: %{html_body: text}})
 
+  # a saved feed belongs to whoever saved it, so its link must give anyone else either that feed's results or a "not available" state, never another feed under its address
+  test "someone else opening a saved feed's link does not see posts outside its filter" do
+    me = fake_user!()
+    other = fake_user!()
+    author = fake_user!()
+    # `other` follows nobody, so a post showing for them isn't from their own home feed
+    root = public_post!(author, "a root post matching the shared feed")
+
+    Bonfire.Posts.Fake.fake_post!(author, "public", %{
+      reply_to_id: root.id,
+      post_content: %{html_body: "a reply outside the shared feed"}
+    })
+
+    name = saved_name()
+    path = Bonfire.UI.Social.FeedNavigation.build_path(name)
+
+    conn(user: me)
+    |> save_and_reopen("/feed/local", name)
+    |> assert_has("[data-id=feed] article", text: "a root post matching the shared feed")
+    |> refute_has("[data-id=feed] article", text: "a reply outside the shared feed")
+
+    conn()
+    |> visit(path)
+    |> refute_has("article", text: "a reply outside the shared feed")
+
+    conn(user: other)
+    |> visit(path)
+    |> wait_async()
+    |> refute_has("[data-id=feed] article", text: "a reply outside the shared feed")
+    |> assert_has("[data-role=feed_not_available]", text: "Feed not available")
+    |> refute_has("[data-id=feed] article")
+    |> visit("/feed/local")
+    |> wait_async()
+    |> assert_has("[data-id=feed] article", text: "a root post matching the shared feed")
+    |> refute_has("[data-role=feed_not_available]")
+  end
+
+  test "a feed name I don't have, mistyped or deleted, shows that the feed is not available" do
+    me = fake_user!()
+    public_post!(fake_user!(), "a post that no unknown feed should list")
+    name = saved_name()
+
+    conn(user: me)
+    |> visit("/feed/no-such-" <> name)
+    |> wait_async()
+    |> assert_has("[data-role=feed_not_available]", text: "Feed not available")
+    |> refute_has("[data-id=feed] article")
+    |> save_and_reopen("/feed/local", name)
+    |> assert_has("[data-id=feed] article", text: "a post that no unknown feed should list")
+    |> visit("/settings/user/feeds")
+    |> wait_async()
+    |> click_button("#delete-feed-preset-#{name}", "Delete")
+    |> visit(Bonfire.UI.Social.FeedNavigation.build_path(name))
+    |> wait_async()
+    |> assert_has("[data-role=feed_not_available]", text: "Feed not available")
+    |> refute_has("[data-id=feed] article")
+  end
+
   describe "a saved feed keeps the feed it came from" do
     test "saved from Local, it shows local posts and not remote ones" do
       me = fake_user!()

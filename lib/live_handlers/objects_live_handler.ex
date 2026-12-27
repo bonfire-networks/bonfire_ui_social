@@ -273,6 +273,7 @@ defmodule Bonfire.Social.Objects.LiveHandler do
     )
     |> assign_generic(
       conversation?: conversation?,
+      hide_smart_input_btn: conversation?,
       object_id: id,
       object_loaded: true,
       object_not_permitted: nil,
@@ -406,7 +407,7 @@ defmodule Bonfire.Social.Objects.LiveHandler do
       )
       when is_binary(id) and id == pre_loaded do
     debug(pre_loaded, "object pre_loaded")
-    init_object_activity_assigns(assigns.object, assigns.activity, socket)
+    init_handed_over_assigns(assigns, socket)
   end
 
   def load_object_assigns(
@@ -415,7 +416,7 @@ defmodule Bonfire.Social.Objects.LiveHandler do
       )
       when is_binary(id) and id == pre_loaded do
     debug(pre_loaded, "post pre_loaded")
-    init_object_activity_assigns(assigns.object, assigns.activity, socket)
+    init_handed_over_assigns(assigns, socket)
   end
 
   def load_object_assigns(%{post_id: id} = assigns, socket) when is_binary(id) do
@@ -447,6 +448,34 @@ defmodule Bonfire.Social.Objects.LiveHandler do
       _ ->
         not_found_fallback(id, e(assigns, :params, nil), socket)
     end
+  end
+
+  # An object handed over by whoever listed it (a feed, a widget) may only have what that list shows, so what the preview renders besides is loaded here, when it opens. Already loaded associations are not queried again, so a list need not load anything for the preview's sake.
+  defp init_handed_over_assigns(%{object: object, activity: activity} = assigns, socket) do
+    current_user = current_user(assigns) || current_user(socket)
+
+    # `prune: true`: any kind of object can be handed over, and not all have all of these
+    object =
+      object
+      |> repo().maybe_preload(
+        [:peered, :post_content, created: [creator: [character: [:peered], profile: [:icon]]]],
+        prune: true
+      )
+      # without an activity there's no list of attachments either. With one, an empty `files` on the object would hide the activity's own media
+      |> then(
+        &if(is_nil(activity),
+          do: repo().maybe_preload(&1, [files: [:media]], prune: true),
+          else: &1
+        )
+      )
+      |> apply_object_extension_preloads(current_user)
+
+    activity =
+      repo().maybe_preload(activity, [subject: [character: [:peered], profile: [:icon]]],
+        prune: true
+      )
+
+    init_object_activity_assigns(object, activity, socket)
   end
 
   # For object types whose preview component declares extra preloads
