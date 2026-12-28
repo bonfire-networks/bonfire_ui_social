@@ -2707,15 +2707,17 @@ defmodule Bonfire.Social.Feeds.LiveHandler do
   def activity_with_object_from_assigns(%{object: %{} = _object} = assigns) do
     debug("Activity with only an object")
 
-    e(assigns[:object], :activity, nil) ||
-      %Activity{
-        subject:
-          e(assigns[:object], :created, :creator, nil) || e(assigns[:object], :creator, nil),
-        object: assigns[:object]
-      }
+    e(assigns[:object], :activity, nil) || activity_by_creator(assigns[:object])
   end
 
   def activity_with_object_from_assigns(_), do: nil
+
+  # the byline links and shows the avatar by `subject_id`, so it goes with the `subject`
+  defp activity_by_creator(object) do
+    creator = e(object, :created, :creator, nil) || e(object, :creator, nil)
+
+    %Activity{subject: creator, subject_id: id(creator), object: object}
+  end
 
   def prepare_filters_assigns_preloads_posloads(filters, opts \\ []) do
     with {:ok, preset, filters} <-

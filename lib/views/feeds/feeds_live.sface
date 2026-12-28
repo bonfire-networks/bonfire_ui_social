@@ -59,6 +59,13 @@
       @feed_filters
     )}
   />
+{#elseif @feed_not_available}
+  <div data-role="feed_not_available">
+    <Bonfire.UI.Common.EmptyFeed
+      feedback_title={l("Feed not available")}
+      feedback_message={l("It may have been deleted, or it may be someone else's saved feed.")}
+    />
+  </div>
 {#else}
   <!-- no feed_component_id provided for {@feed_name} / {@feed_id} -->
 {/if}

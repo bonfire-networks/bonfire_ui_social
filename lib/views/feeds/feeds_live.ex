@@ -119,6 +119,7 @@ defmodule Bonfire.UI.Social.FeedsLive do
          hide_filters: false,
          tab_path_suffix: nil,
          feed_component_id: nil,
+         feed_not_available: false,
          # set per feed by the preset's assigns, but needed before the first load too
          enable_marker: nil,
          feedback_title: l("Your feed is empty"),
@@ -140,20 +141,45 @@ defmodule Bonfire.UI.Social.FeedsLive do
     end
   end
 
-  def handle_params(
-        %{"after" => _cursor_after} = attrs,
-        url,
-        socket
-      ) do
+  # a feed name from the URL that the viewer has no feed for is answered here, as loading it would list everything under that name
+  def handle_params(params, url, socket) do
+    if unknown_feed?(params["tab"], socket),
+      do: {:noreply, assign_feed_not_available(socket)},
+      else: handle_feed_params(params, url, socket)
+  end
+
+  # a feed id is a feed without a preset, and an `.rss` or `.atom` name is redirected to `FeedController`, which does its own check
+  defp unknown_feed?(name, socket) when is_binary(name) do
+    Path.extname(name) not in [".rss", ".atom"] and not Bonfire.Common.Types.is_uid?(name) and
+      Bonfire.Social.Feeds.feed_preset_if_permitted(name, assigns(socket)) == {:error, :not_found}
+  end
+
+  defp unknown_feed?(_name, _socket), do: false
+
+  # without a `feed_component_id` the template renders no feed, so nothing is loaded
+  defp assign_feed_not_available(socket) do
+    assign(socket,
+      feed_not_available: true,
+      page_title: l("Feed not available"),
+      feed_component_id: nil,
+      feed_name: nil,
+      selected_tab: nil,
+      page_header_aside: [],
+      sidebar_widgets: [],
+      preferences_widget_id: nil
+    )
+  end
+
+  defp handle_feed_params(%{"after" => _cursor_after} = attrs, url, socket) do
     LiveHandler.handle_params(attrs, url, prepare_feed_socket(attrs, socket))
   end
 
-  def handle_params(%{"tab" => tab} = params, _url, socket) do
+  defp handle_feed_params(%{"tab" => tab} = params, _url, socket) do
     set_feed_assigns(maybe_to_atom(tab), params, socket)
   end
 
   # a notifications category chip, eg. `/notifications/likes`: a chip key, a chip alias, or any verb
-  def handle_params(%{"notification_category" => segment} = params, _url, socket) do
+  defp handle_feed_params(%{"notification_category" => segment} = params, _url, socket) do
     case Bonfire.UI.Social.NotificationFiltersLive.resolve_segment(segment, socket) do
       {chip, preset, filters} ->
         handle_notification_chip(chip, preset, filters, params, socket)
@@ -164,7 +190,7 @@ defmodule Bonfire.UI.Social.FeedsLive do
   end
 
   # no segment: the default chip, which is the unfiltered feed
-  def handle_params(params, _url, %{assigns: %{live_action: :notifications}} = socket) do
+  defp handle_feed_params(params, _url, %{assigns: %{live_action: :notifications}} = socket) do
     handle_notification_chip(
       nil,
       Bonfire.UI.Social.NotificationFiltersLive.default_preset(),
@@ -174,7 +200,7 @@ defmodule Bonfire.UI.Social.FeedsLive do
     )
   end
 
-  def handle_params(params, _url, socket) do
+  defp handle_feed_params(params, _url, socket) do
     set_feed_assigns(
       params,
       socket

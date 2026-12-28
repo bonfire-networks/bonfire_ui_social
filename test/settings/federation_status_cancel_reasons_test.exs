@@ -42,6 +42,12 @@ defmodule Bonfire.UI.Social.FederationStatusCancelReasonsTest do
     html
   end
 
+  test "a job shows the id of the activity it is for", %{conn: conn} do
+    cancelled_job({:cancel, :not_public})
+
+    assert status_page(conn) =~ "https://remote.example/activities/1"
+  end
+
   test "a job cancelled with a code shows the code's message", %{conn: conn} do
     cancelled_job({:cancel, :not_public})
 

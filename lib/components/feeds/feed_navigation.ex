@@ -97,6 +97,7 @@ defmodule Bonfire.UI.Social.FeedNavigation do
   """
   def build_path(nil), do: "/feed"
 
+  # TODO: a saved feed's link should carry its owner (or a feed id), so that others can open it once saved feeds can be shared
   def build_path(slug) do
     encoded = slug |> to_string() |> URI.encode(&URI.char_unreserved?/1)
     "/feed/#{encoded}"
