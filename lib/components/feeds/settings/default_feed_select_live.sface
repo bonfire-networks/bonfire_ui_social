@@ -1,6 +1,7 @@
 <Bonfire.UI.Common.SettingsSelectLive
   keys={[Bonfire.UI.Social.FeedLive, :default_feed]}
   id={@id}
+  input={@input}
   current_value={@default_feed}
   label_name={l("Default feed")}
   name={l("Default feed")}

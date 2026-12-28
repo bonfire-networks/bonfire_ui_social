@@ -303,7 +303,8 @@ defmodule Bonfire.Social.Feeds.LiveHandler do
     debug(params)
 
     with %{} = filters <- e(assigns(socket), :feed_filters, nil) || error("no filters"),
-         :ok <- validate_feed_name_unique(name, socket),
+         user = preset_user(socket),
+         :ok <- validate_feed_name_unique(name, user),
          preset_settings <-
            Enums.map_put_in(
              [:bonfire_social, Bonfire.Social.Feeds, :feed_presets, maybe_to_atom(name)],
@@ -327,13 +328,13 @@ defmodule Bonfire.Social.Feeds.LiveHandler do
              else: preset_settings
            ),
          {:ok, settings} <-
-           Bonfire.Common.Settings.set(settings_attrs, current_user: current_user(socket)) do
+           Bonfire.Common.Settings.set(settings_attrs, current_user: user) do
       Bonfire.UI.Common.OpenModalLive.close()
 
       {
         :noreply,
         socket
-        |> maybe_assign_context(settings)
+        |> maybe_send_context(settings)
         |> assign_flash(:info, l("Feed created successfully"))
       }
     else
@@ -357,23 +358,24 @@ defmodule Bonfire.Social.Feeds.LiveHandler do
     end
   end
 
+  # sent to the page, as these events come from components: it draws the tabs, and a component left with old settings would overwrite this save with its next one
   def handle_event("preset_delete", %{"id" => id} = params, socket) do
     debug(params)
 
     with {:ok, settings} <-
            Bonfire.Common.Settings.delete(
              [:bonfire_social, Bonfire.Social.Feeds, :feed_presets, maybe_to_atom(id)],
-             current_user: current_user(socket)
+             current_user: preset_user(socket)
            ) do
       {
         :noreply,
-        socket |> maybe_assign_context(settings)
+        socket |> maybe_send_context(settings)
       }
     end
   end
 
   def handle_event("preset_set_default", %{"id" => id}, socket) do
-    user = current_user_required!(socket)
+    user = preset_user(socket)
 
     preset =
       Bonfire.UI.Social.FeedNavigation.list_presets(current_user: user)
@@ -387,7 +389,7 @@ defmodule Bonfire.Social.Feeds.LiveHandler do
                  slug,
                  current_user: user
                ) do
-          {:noreply, maybe_assign_context(socket, settings)}
+          {:noreply, maybe_send_context(socket, settings)}
         end
 
       nil ->
@@ -397,13 +399,13 @@ defmodule Bonfire.Social.Feeds.LiveHandler do
 
   def handle_event("preset_nav_reorder", %{"target_order" => order}, socket)
       when is_list(order) do
-    user = current_user_required!(socket)
+    user = preset_user(socket)
 
     available_ids =
       Bonfire.UI.Social.FeedNavigation.list_presets(current_user: user)
       |> Enum.map(fn {id, _preset} -> to_string(id) end)
 
-    # the settings page drags only the pinned feeds, so the others keep their order after them; an unknown or repeated feed is refused
+    # only the pinned feeds are dragged, so the others keep their order after them; an unknown or repeated feed is refused
     if order != [] and order -- available_ids == [] do
       with {:ok, settings} <-
              Bonfire.Common.Settings.put(
@@ -411,7 +413,7 @@ defmodule Bonfire.Social.Feeds.LiveHandler do
                order ++ (available_ids -- order),
                current_user: user
              ) do
-        {:noreply, maybe_assign_context(socket, settings)}
+        {:noreply, maybe_send_context(socket, settings)}
       end
     else
       {:noreply, socket}
@@ -431,14 +433,20 @@ defmodule Bonfire.Social.Feeds.LiveHandler do
                :exclude_from_nav
              ],
              exclude,
-             current_user: current_user(socket)
+             current_user: preset_user(socket)
            ) do
       {
         :noreply,
-        socket |> maybe_assign_context(settings)
+        socket
+        |> maybe_send_context(settings)
+        # the row moves to the other list, which drops the keyboard focus
+        |> push_event("feed_pin_toggled", %{id: id})
       }
     end
   end
+
+  # from the context, as `current_user/1` prefers a component's own copy: saving leaves one there, which is stale once another component saves
+  defp preset_user(socket), do: current_user_required!(assigns(socket)[:__context__])
 
   @doc """
   Used from a LiveView's `mount` / `handle_params` so visiting a page
@@ -3484,9 +3492,7 @@ defmodule Bonfire.Social.Feeds.LiveHandler do
   #   )
   # end
 
-  defp validate_feed_name_unique(name, socket) do
-    current_user = current_user(socket)
-
+  defp validate_feed_name_unique(name, current_user) do
     # Get all feed presets (both default and custom)
     all_presets = Bonfire.Social.Feeds.feed_presets(current_user: current_user)
 

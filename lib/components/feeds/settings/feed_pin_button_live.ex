@@ -5,6 +5,9 @@ defmodule Bonfire.UI.Social.FeedPinButtonLive do
   prop feed_name, :any, required: true
   prop pinned, :boolean, required: true
 
+  @doc "The component that gets the click; the page when not set."
+  prop target, :any, default: nil
+
   @doc "Renders the shared feed-tab pin action and its accessible state."
   def render(assigns) do
     assigns

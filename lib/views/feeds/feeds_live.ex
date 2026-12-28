@@ -342,13 +342,9 @@ defmodule Bonfire.UI.Social.FeedsLive do
   defp assign_feed_heading(socket) do
     notifications? = socket.assigns[:live_action] == :notifications
 
-    # the feed details button is added by `configure_widgets`, once it knows the feed's preset
     header_aside =
       Enum.reject(socket.assigns.page_header_aside, fn {module, _opts} ->
-        module in [
-          Bonfire.UI.Social.FeedDetailsButtonLive,
-          Bonfire.UI.Social.NotificationPreferencesButtonLive
-        ]
+        module == Bonfire.UI.Social.NotificationPreferencesButtonLive
       end)
 
     buttons =
@@ -380,7 +376,7 @@ defmodule Bonfire.UI.Social.FeedsLive do
     feed_name = FeedLive.feed_name(assigns(socket))
     current_user_id = current_user_id(socket)
 
-    {preferences, details_feed, description} =
+    {preferences, details_feed} =
       case Bonfire.Social.Feeds.feed_preset_if_permitted(feed_name, assigns(socket)) do
         {:ok, preset} when feed_name != :curated ->
           preferences =
@@ -404,10 +400,10 @@ defmodule Bonfire.UI.Social.FeedsLive do
               ]
             end
 
-          {preferences, feed_name, e(preset, :description, nil)}
+          {preferences, feed_name}
 
         _ ->
-          {[], nil, nil}
+          {[], nil}
       end
 
     guest_description =
@@ -417,14 +413,7 @@ defmodule Bonfire.UI.Social.FeedsLive do
         ],
         else: []
 
-    # guests get the description in the sidebar instead
-    details_button =
-      if description && current_user_id && socket.assigns[:live_action] != :notifications,
-        do: [{Bonfire.UI.Social.FeedDetailsButtonLive, [description: description]}],
-        else: []
-
     assign(socket,
-      page_header_aside: socket.assigns.page_header_aside ++ details_button,
       preferences_widget_id:
         if(preferences != [] and not is_nil(current_user_id),
           do: "feed_preferences_#{socket.assigns.feed_component_id}"

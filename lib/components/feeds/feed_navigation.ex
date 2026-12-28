@@ -58,7 +58,7 @@ defmodule Bonfire.UI.Social.FeedNavigation do
   end
 
   @doc """
-  The feed the feed widget shows: the one chosen for it (`[Bonfire.UI.Social.WidgetFeedLive, :feed]`) if it is still permitted, else the first permitted preset that isn't the user's default feed, so the widget and the Feeds link don't open the same feed, else the default feed.
+  The feed the widget shows: the one chosen for it, if still permitted, else the first permitted preset that isn't the user's default feed (which the Feeds link already opens), else the default. Uses the instance's order, not the user's, so arranging the tabs doesn't switch the feed shown.
   """
   def widget_feed(presets, opts) do
     chosen = Settings.get([Bonfire.UI.Social.WidgetFeedLive, :feed], nil, opts)
@@ -69,9 +69,15 @@ defmodule Bonfire.UI.Social.FeedNavigation do
         Enum.find_value(presets, fn {slug, _} -> to_string(slug) == to_string(chosen) && slug end)
 
     chosen_slug ||
-      Enum.find_value(presets, fn {slug, _} -> to_string(slug) != to_string(default) && slug end) ||
+      presets
+      |> sort_presets(Enum.map(Bonfire.Social.Feeds.feed_presets([]), &elem(&1, 0)))
+      |> Enum.find_value(fn {slug, _} -> to_string(slug) != to_string(default) && slug end) ||
       default
   end
+
+  @doc "Whether the instance lets people choose which feeds are in their navigation."
+  def customizable?,
+    do: !Settings.get([:ui, :sidebar, :disable_feeds_customization], false, :instance)
 
   @doc "The options of a feed select: pinned feeds first, as `{slug, name}`."
   def select_options(presets) do

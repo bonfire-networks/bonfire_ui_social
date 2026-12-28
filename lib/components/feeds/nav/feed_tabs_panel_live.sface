@@ -1,0 +1,23 @@
+<div id="feed-tabs-panel">
+  {#case FeedNavigation.list_presets(current_user: current_user(@__context__))}
+    {#match presets}
+      <Bonfire.UI.Common.SettingsGroupLive id="feed-tabs-default">
+        {!-- not `Bonfire.Common.Settings:set`, which saves on the page: this panel would keep the settings from before, and its next save would undo the choice --}
+        <.form
+          for={%{}}
+          id="feed-tabs-default-form"
+          class="px-4 py-3"
+          phx-change="Bonfire.Social.Feeds:preset_set_default"
+          phx-target={@myself}
+        >
+          <Bonfire.UI.Social.DefaultFeedSelectLive
+            id="feed-tabs-default-select"
+            input="id"
+            presets={presets}
+            scope={:user}
+          />
+        </.form>
+      </Bonfire.UI.Common.SettingsGroupLive>
+      <Bonfire.UI.Social.FeedPresetsLive presets={presets} target={@myself} subscribe_inline />
+  {/case}
+</div>

@@ -17,7 +17,7 @@ defmodule Bonfire.UI.Social.FeedTabsLive do
   @doc "The feed whose tab stays even when it's hidden from the nav, eg. the feed the dashboard shows; defaults to the user's default feed."
   prop kept_feed, :any, default: nil
 
-  @doc "Renders the user's visible feed presets as navigation beneath the page header."
+  @doc "Renders the user's visible feed presets as navigation beneath the page header, with a button to manage them unless the instance turned that off."
   def render(assigns) do
     path = assigns.path || (&FeedNavigation.build_path/1)
     selected = to_string(assigns.selected_feed)
@@ -45,7 +45,10 @@ defmodule Bonfire.UI.Social.FeedTabsLive do
       end)
 
     assigns
-    |> assign(presets: presets)
+    |> assign(
+      presets: presets,
+      customizable?: not is_nil(current_user) and FeedNavigation.customizable?()
+    )
     |> render_sface()
   end
 end

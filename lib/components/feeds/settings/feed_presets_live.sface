@@ -1,0 +1,38 @@
+{!-- no wrapper: a first-child `SettingsGroupLive` gets less space above --}
+<Bonfire.UI.Common.SettingsGroupLive
+  :if={@pinned != []}
+  id="feed-presets-pinned"
+  title={l("Your feed tabs")}
+>
+  {!-- `data-sortable-touch`: rows drag by their handle only, so dragging doesn't fight scrolling on a phone --}
+  <ul
+    id="feed-presets-panel"
+    phx-hook="Draggable"
+    data-event="Bonfire.Social.Feeds:preset_nav_reorder"
+    data-sortable-touch
+    class="settings-group"
+  >
+    <Bonfire.UI.Social.FeedPresetRowLive
+      :for={preset <- @pinned}
+      preset={preset}
+      target={@target}
+      subscribe_inline={@subscribe_inline}
+      pinned
+    />
+  </ul>
+</Bonfire.UI.Common.SettingsGroupLive>
+<Bonfire.UI.Common.SettingsGroupLive
+  :if={@unpinned != []}
+  id="feed-presets-unpinned"
+  title={l("More feeds")}
+  description={l("Pin one to add it to your tabs.")}
+>
+  <ul id="feed-presets-more" class="settings-group">
+    <Bonfire.UI.Social.FeedPresetRowLive
+      :for={preset <- @unpinned}
+      preset={preset}
+      target={@target}
+      subscribe_inline={@subscribe_inline}
+    />
+  </ul>
+</Bonfire.UI.Common.SettingsGroupLive>

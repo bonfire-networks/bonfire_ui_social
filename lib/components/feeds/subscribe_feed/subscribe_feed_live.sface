@@ -3,6 +3,11 @@
   title_text={l("Subscribe to this feed")}
   no_actions
   enable_fallback
+  mode={if @inline, do: :expander, else: :modal}
+  click_open_event={if @inline, do: "toggle", else: "open"}
+  open_modal_wrapper_class={if @inline, do: "contents"}
+  open_btn_wrapper_class={if @inline, do: "w-auto!"}
+  expander_wrapper_class="order-last min-w-0 basis-full pb-2"
 >
   <StatefulComponent
     module={maybe_component(Bonfire.UI.Social.SubscribeFeedLinksLive, @__context__)}
@@ -10,6 +15,7 @@
     modal_id={modal_id(@feed_name, e(@parent_id, nil))}
     feed_name={@feed_name}
     params={@params}
+    compact={@inline}
   />
   <:open_btn>
     <div class={if @as_icon,

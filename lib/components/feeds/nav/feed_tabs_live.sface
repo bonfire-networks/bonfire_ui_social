@@ -5,7 +5,7 @@
   data-selected={@selected_feed}
   aria-label={l("Feeds")}
   class={[
-    "w-full min-w-0 border-none",
+    "flex w-full min-w-0 border-b-hair border-divider",
     if(@sticky,
       do:
         "sticky top-[calc(env(safe-area-inset-top)+var(--stream-header-height,3.75rem))] lg:top-page-header z-sticky bg-base-100/80 lg:bg-base-200/70 backdrop-blur-md before:absolute before:inset-x-0 before:bottom-full before:h-4 before:bg-base-100 lg:before:hidden transition-[translate,opacity] duration-200 ease-out motion-reduce:transition-none data-scroll-hidden:-translate-y-full lg:data-scroll-hidden:opacity-0 [html:has(&)]:scroll-pt-[calc(env(safe-area-inset-top)+var(--stream-header-height,3.75rem)+3rem)] lg:[html:has(&)]:scroll-pt-[calc(var(--spacing-page-header)+3rem)]",
@@ -13,16 +13,32 @@
     )
   ]}
 >
-  {!-- the edge fades only appear on a side that has more tabs to scroll to (toggled by the hook), so the first chip isn't faded at rest --}
-  <ul class="flex flex-nowrap gap-1 overflow-x-auto overscroll-x-contain scroll-smooth motion-reduce:scroll-auto snap-x snap-proximity px-3 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [--fade-start:0px] [--fade-end:0px] data-fade-start:[--fade-start:1.5rem] data-fade-end:[--fade-end:1.5rem] [mask-image:linear-gradient(to_right,transparent,black_var(--fade-start),black_calc(100%-var(--fade-end)),transparent)]">
-    <li :for={preset <- @presets} class="shrink-0 snap-center">
+  {!-- the hook fades only an edge with more tabs past it, so the first tab isn't faded at rest --}
+  <ul class="flex min-w-0 flex-1 flex-nowrap overflow-x-auto overscroll-x-contain scroll-smooth motion-reduce:scroll-auto snap-x snap-proximity [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [--fade-start:0px] [--fade-end:0px] data-fade-start:[--fade-start:1.5rem] data-fade-end:[--fade-end:1.5rem] [mask-image:linear-gradient(to_right,transparent,black_var(--fade-start),black_calc(100%-var(--fade-end)),transparent)]">
+    <li :for={preset <- @presets} class="grow shrink-0 snap-center">
       <LinkLive
         to={preset.href}
         opts={[id: "feed-tab-" <> preset.slug, "aria-current": if(preset.active?, do: "page", else: nil)]}
-        class="tab-chip"
+        class="relative flex h-12 items-center justify-center whitespace-nowrap px-4 text-sm font-semibold text-subtle transition-colors duration-150 motion-reduce:transition-none hover:bg-fill hover:text-base-content aria-[current=page]:text-base-content aria-[current=page]:after:absolute aria-[current=page]:after:inset-x-0 aria-[current=page]:after:bottom-0 aria-[current=page]:after:h-0.5 aria-[current=page]:after:bg-base-content focus-visible:-outline-offset-2!"
       >
         {preset.name}
       </LinkLive>
     </li>
   </ul>
+  {!-- outside the list, so it stays in place while the tabs scroll. `!min-h-0`: the page header's rule in `interface.css` (`#main-content > .sticky > div`) also matches this wrapper --}
+  <Bonfire.UI.Common.OpenModalLive
+    :if={@customizable?}
+    id="feed-tabs-manage"
+    title_text={l("Feeds")}
+    open_btn_aria_label={l("Manage feed tabs")}
+    open_modal_wrapper_class="flex w-12 shrink-0 !min-h-0"
+    open_btn_wrapper_class="grid h-12 cursor-pointer place-items-center text-muted transition-colors duration-150 motion-reduce:transition-none hover:bg-fill hover:text-base-content focus-visible:-outline-offset-2!"
+    wrapper_class="!px-0 !pt-0"
+    no_actions
+  >
+    <:open_btn>
+      <#Icon iconify="ph:plus" class="size-5" />
+    </:open_btn>
+    <Bonfire.UI.Social.FeedTabsPanelLive id="feed_tabs_panel" />
+  </Bonfire.UI.Common.OpenModalLive>
 </nav>

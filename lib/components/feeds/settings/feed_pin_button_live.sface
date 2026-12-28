@@ -1,7 +1,9 @@
 <button
   id={@id}
+  :hook
   type="button"
   phx-click="Bonfire.Social.Feeds:preset_nav_toggle"
+  phx-target={@target}
   phx-value-id={@feed_name}
   phx-value-exclude={to_string(@pinned)}
   aria-pressed={to_string(@pinned)}

@@ -1,4 +1,4 @@
-<div id={@id} class="flex flex-col gap-4 py-4">
+<div id={@id} class={"flex flex-col", if(@compact, do: "gap-3", else: "gap-6")}>
   {#case Bonfire.UI.Social.SubscribeFeedLive.feed_urls(
       @feed_name,
       @params,
@@ -6,88 +6,148 @@
       @subscription_links_reset
     )}
     {#match {rss_url, atom_url, ics_url}}
-      <div class="text-base text-muted">
-        {l(
-          "You can subscribe to this feed's public posts using your favourite RSS or Atom feed reader app."
-        )}
-      </div>
-      <div class="flex flex-col gap-3">
-        <div class="flex items-center gap-2">
-          <a
-            phx-hook="Copy"
-            id={"#{@modal_id}_rss_copy"}
-            href={rss_url |> URIs.based_url()}
-            class="btn btn-sm btn-outline border-divider flex items-center gap-2"
-            title={l("Copy RSS URL")}
-            aria-label={l("Copy RSS URL")}
-          >
-            <#Icon iconify="ion:copy" class="size-4" />
-            <span class="">{l("Copy RSS URL")}</span>
-          </a>
-          <a
-            rel="alternate"
-            type="application/rss+xml"
-            href={rss_url}
-            class="btn btn-sm btn-outline border-divider flex items-center gap-2"
-            target="_blank"
-            title={l("Open RSS feed")}
-            aria-label={l("Open RSS feed")}
-          >
-            <#Icon iconify="mdi:rss" class="size-4" />
-            {l("Get RSS feed")}
-          </a>
-        </div>
-        <div class="flex items-center gap-2">
-          <a
-            phx-hook="Copy"
-            id={"#{@modal_id}_atom_copy"}
-            href={atom_url |> URIs.based_url()}
-            class="btn btn-sm btn-outline border-divider flex items-center gap-2"
-            title={l("Copy Atom URL")}
-            aria-label={l("Copy Atom URL")}
-          >
-            <#Icon iconify="ion:copy" class="size-4" />
-            <span class="">{l("Copy Atom URL")}</span>
-          </a>
-          <a
-            rel="alternate"
-            type="application/atom+xml"
-            href={atom_url}
-            class="btn btn-sm btn-outline border-divider flex items-center gap-2"
-            target="_blank"
-            title={l("Open Atom feed")}
-            aria-label={l("Open Atom feed")}
-          >
-            <#Icon iconify="mdi:atom" class="size-4" />
-            {l("Get Atom feed")}
-          </a>
-        </div>
-      </div>
-      {!-- the events of the feed, for a calendar app: only with the events extension --}
-      <div
-        :if={maybe_module(Bonfire.Gatherings.Web.SubscribeInCalendarLive, @__context__)}
-        class="flex flex-col gap-2"
-        data-role="subscribe_in_calendar"
-      >
-        <div class="text-base text-muted">
-          {l("Or subscribe to its events in your calendar app.")}
-        </div>
-        <ul class="menu w-full p-0">
+      <div :if={@compact} class="flex flex-wrap gap-2">
+        <a
+          :for={{name, type, url} <- [
+            {"RSS", "application/rss+xml", rss_url},
+            {"Atom", "application/atom+xml", atom_url}
+          ]}
+          phx-hook="Copy"
+          id={"#{@modal_id}_#{String.downcase(name)}_copy"}
+          rel="alternate"
+          type={type}
+          href={URIs.based_url(url)}
+          title={l("Copy link")}
+          class="btn btn-sm px-3 border-0 bg-fill hover:bg-fill-strong"
+        >
+          <#Icon iconify="ph:copy-duotone" class="size-4 shrink-0" />
+          <span class="sr-only">{l("Copy link")}</span>
+          <span data-role="label" aria-live="polite">{name}</span>
+        </a>
+        {!-- `top_layer`: the row is in the modal, which would clip the menu --}
+        <Dropdown
+          :if={maybe_module(Bonfire.Gatherings.Web.SubscribeInCalendarLive, @__context__)}
+          id={"#{@modal_id}_calendar_menu"}
+          position="bottom-end"
+          top_layer
+          panel_class="!w-56"
+          trigger_class="btn btn-sm px-3 border-0 bg-fill hover:bg-fill-strong"
+          wrapper_opts={["data-role": "subscribe_in_calendar"]}
+        >
+          <:trigger>
+            <#Icon iconify="ph:calendar-blank" class="size-4 shrink-0" />
+            <span>{l("Calendar")}</span>
+            <#Icon iconify="ph:caret-down-bold" class="size-3 shrink-0" />
+          </:trigger>
           <StatelessComponent
             module={maybe_component(Bonfire.Gatherings.Web.SubscribeInCalendarLive, @__context__)}
             id={"#{@modal_id}_calendar"}
             url={URIs.based_url(ics_url)}
             feed_name={@feed_name}
           />
-        </ul>
+        </Dropdown>
       </div>
-      {!-- a guest has no token to reset, so the button renders nothing for them --}
-      <div>
+      <div :if={!@compact} class="flex flex-col gap-2">
+        <div class="flex items-center gap-2 rounded-(--radius-button) border border-divider bg-fill p-1.5 pl-4">
+          <span class="flex-1 min-w-0 truncate select-all text-sm text-muted">{URIs.based_url(rss_url)}</span>
+          {!-- no `data-clipboard-text`: with it, the hook shows a tooltip instead of changing the label --}
+          <a
+            phx-hook="Copy"
+            id={"#{@modal_id}_rss_copy"}
+            rel="alternate"
+            type="application/rss+xml"
+            href={URIs.based_url(rss_url)}
+            class="btn btn-sm btn-primary shrink-0 min-w-28"
+          >
+            <span data-role="label" aria-live="polite">{l("Copy link")}</span>
+          </a>
+        </div>
+        <p class="text-sm text-muted">
+          {l("Paste it into any feed reader.")}
+          <a
+            phx-hook="Copy"
+            id={"#{@modal_id}_atom_copy"}
+            rel="alternate"
+            type="application/atom+xml"
+            href={URIs.based_url(atom_url)}
+            class="font-medium text-base-content hover:underline focus-ring"
+          ><span data-role="label" aria-live="polite">{l("Copy Atom link")}</span></a>
+        </p>
+      </div>
+      {!-- the events of the feed, for a calendar app: only with the events extension --}
+      <section
+        :if={!@compact and maybe_module(Bonfire.Gatherings.Web.SubscribeInCalendarLive, @__context__)}
+        class="flex flex-col gap-3"
+        data-role="subscribe_in_calendar"
+      >
+        <div class="flex items-baseline justify-between gap-4">
+          <h4 class="text-sm font-medium text-base-content">{l("Events in your calendar")}</h4>
+          <a
+            phx-hook="Copy"
+            id={"#{@modal_id}_calendar_copy"}
+            data-role="subscribe_copy"
+            href={URIs.based_url(ics_url)}
+            class="shrink-0 text-sm font-medium text-muted hover:text-base-content focus-ring"
+          >
+            <span data-role="label" aria-live="polite">{l("Copy link")}</span>
+            <span class="sr-only">{l("to the calendar")}</span>
+          </a>
+        </div>
         <StatelessComponent
-          module={maybe_component(Bonfire.UI.Me.ResetSubscriptionLinkLive, @__context__)}
+          module={maybe_component(Bonfire.Gatherings.Web.SubscribeInCalendarLive, @__context__)}
+          id={"#{@modal_id}_calendar"}
+          url={URIs.based_url(ics_url)}
           feed_name={@feed_name}
-          target={@myself}
+          as={:buttons}
         />
+      </section>
+      {!-- only a signed-in user's links carry a token, so a guest has nothing private and nothing to reset --}
+      <div
+        :if={current_user_id(@__context__)}
+        id={"#{@modal_id}_private"}
+        tabindex="-1"
+        class={"text-sm text-muted focus-ring", "border-t-hair border-divider pt-4": !@compact}
+        data-role="private_links"
+      >
+        {#if @confirm_reset}
+          <div role="alert" class="flex flex-col gap-3">
+            <p>{l(
+                "Apps already using your links will stop updating. This covers this feed on every profile, group and topic."
+              )}</p>
+            <div class="flex flex-wrap gap-2">
+              <button
+                type="button"
+                id={"#{@modal_id}_reset_cancel"}
+                data-role="reset_cancel"
+                phx-click={cancel_reset(@myself)}
+                phx-mounted={JS.focus()}
+                class="btn btn-sm border-0 bg-fill hover:bg-fill-strong"
+              >{l("Keep links")}</button>
+              <button
+                type="button"
+                data-role="reset_confirm"
+                phx-click={reset_and_close(@myself)}
+                phx-value-id={@feed_name}
+                class="btn btn-sm btn-error"
+              >{l("Reset links")}</button>
+            </div>
+          </div>
+        {#else}
+          {!-- a `div`, not a `p`: the icon is a `div`, which would end the `p` --}
+          <div class="flex items-center gap-2">
+            <#Icon iconify="ph:lock-simple" class="size-4 shrink-0" />
+            <span>
+              {l("These links are private to you.")}
+              <button
+                type="button"
+                data-role="reset_link"
+                phx-click="ask_reset"
+                phx-target={@myself}
+                class="font-medium text-base-content hover:underline focus-ring"
+              >{l("Reset links")}</button>
+            </span>
+          </div>
+        {/if}
       </div>
   {/case}
 </div>

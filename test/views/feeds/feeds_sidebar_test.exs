@@ -90,29 +90,12 @@ defmodule Bonfire.UI.Social.FeedsSidebarTest do
     |> refute_has("aside #feed-description")
   end
 
-  test "the header's info button tells what the feed is, and follows the open feed" do
-    conn(user: fake_user!())
-    |> visit("/feed/my")
-    |> wait_async()
-    |> assert_has("header #header-feed-details_trigger[aria-label='About this feed']", count: 1)
-    |> assert_has("#header-feed-details_panel",
-      text: "Posts and conversations from people you follow."
-    )
-    |> click_link("#feed-tab-local", "Local")
-    |> wait_async()
-    |> assert_has("header #header-feed-details_trigger", count: 1)
-    |> assert_has("#header-feed-details_panel",
-      text: "Posts and conversations from people on this server."
-    )
-  end
-
-  test "a feed that can't be filtered has no feed preferences, but still says what it is" do
+  test "a feed that can't be filtered has no feed preferences" do
     conn(user: fake_user!())
     |> visit("/feed/trending")
     |> wait_async()
     |> assert_has("#feed-tabs")
     |> refute_has("[data-role=feed_preferences_widget]")
-    |> assert_has("#header-feed-details_trigger")
   end
 
   test "Manage feeds opens the settings at the feed's own row" do
@@ -184,7 +167,6 @@ defmodule Bonfire.UI.Social.FeedsSidebarTest do
     |> assert_has("h1[data-role=page_title]", text: "Notifications")
     |> refute_has("#feed-tabs")
     |> refute_has("#feed-menu-manage")
-    |> refute_has("#header-feed-details")
   end
 
   test "guests see permitted feed tabs" do
@@ -200,7 +182,6 @@ defmodule Bonfire.UI.Social.FeedsSidebarTest do
     |> assert_has("h1[data-role=page_title]", text: "Explore local activities")
     # guests have no feeds to manage; the sidebar tells them what the feed is
     |> refute_has("#feed-menu-manage")
-    |> refute_has("#header-feed-details")
     |> assert_has("aside #feed-description",
       text: "Posts and conversations from people on this server."
     )
@@ -332,6 +313,17 @@ defmodule Bonfire.UI.Social.FeedsSidebarTest do
       rss_url = rss_href(html)
       assert rss_url
       refute rss_url =~ "token="
+
+      # nothing private to a guest, and nothing to reset
+      doc = Floki.parse_document!(html)
+      assert Floki.find(doc, "[data-role=private_links]") == []
+      assert Floki.find(doc, "[data-role=reset_link]") == []
+
+      # the dialog gets the modal's options: its title, and no row of actions
+      assert doc |> Floki.find("#feed-description dialog h3") |> Floki.text() =~
+               "Subscribe to this feed"
+
+      assert Floki.find(doc, "#feed-description dialog .modal-action") == []
       assert conn() |> get(rss_url) |> response(200) =~ "a local post to follow"
     end
   end

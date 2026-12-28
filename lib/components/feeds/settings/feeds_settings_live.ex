@@ -26,7 +26,7 @@ defmodule Bonfire.UI.Social.FeedsSettingsLive do
     order: 5
   )
 
-  # read in this component's template and in the feed widgets' (`widget_feeds_live.sface`, `widget_feed_description_live.sface`), so declared here rather than at a read
+  # read by `FeedNavigation.customizable?/0`
   Settings.declare_key([:ui, :sidebar, :disable_feeds_customization],
     category: :interface,
     name: l("Disable user feed customization"),
@@ -38,8 +38,6 @@ defmodule Bonfire.UI.Social.FeedsSettingsLive do
   )
 
   prop scope, :atom, default: nil
-  data pinned, :list, default: []
-  data unpinned, :list, default: []
   data available, :list, default: []
 
   @doc "Renders feed defaults and permitted built-in and custom preset settings."
@@ -51,15 +49,8 @@ defmodule Bonfire.UI.Social.FeedsSettingsLive do
       # loaded once, for the default feed select and the list of pins
       available = FeedNavigation.list_presets(current_user: current_user(assigns))
 
-      {pinned, unpinned} =
-        available
-        |> Enum.map(fn {id, preset} -> Map.put(preset, :id, id) end)
-        |> Enum.split_with(&(&1[:exclude_from_nav] == false))
-
       assigns
       |> assign(
-        pinned: pinned,
-        unpinned: unpinned,
         available: available,
         default_feed_form: Phoenix.Component.to_form(%{})
       )

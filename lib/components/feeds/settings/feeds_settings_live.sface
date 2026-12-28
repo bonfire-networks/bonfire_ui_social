@@ -55,32 +55,7 @@
     --}
   </Bonfire.UI.Common.SettingsGroupLive>
 
-  {#if @scope != :instance and
-      !Bonfire.Common.Settings.get([:ui, :sidebar, :disable_feeds_customization], false, :instance)}
-    {!-- what is in the tabs, then what can be added to them --}
-    <Bonfire.UI.Common.SettingsGroupLive
-      :if={@pinned != []}
-      id="feed-presets-pinned"
-      title={l("Your feed tabs")}
-    >
-      <ul
-        id="feed-presets-panel"
-        phx-hook="Draggable"
-        data-event="Bonfire.Social.Feeds:preset_nav_reorder"
-        class="settings-group"
-      >
-        <Bonfire.UI.Social.FeedPresetRowLive :for={preset <- @pinned} preset={preset} pinned />
-      </ul>
-    </Bonfire.UI.Common.SettingsGroupLive>
-    <Bonfire.UI.Common.SettingsGroupLive
-      :if={@unpinned != []}
-      id="feed-presets-unpinned"
-      title={l("More feeds")}
-      description={l("Pin one to add it to your tabs.")}
-    >
-      <ul id="feed-presets-more" class="settings-group">
-        <Bonfire.UI.Social.FeedPresetRowLive :for={preset <- @unpinned} preset={preset} />
-      </ul>
-    </Bonfire.UI.Common.SettingsGroupLive>
+  {#if @scope != :instance and FeedNavigation.customizable?()}
+    <Bonfire.UI.Social.FeedPresetsLive presets={@available} />
   {/if}
 </div>

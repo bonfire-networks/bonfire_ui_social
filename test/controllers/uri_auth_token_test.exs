@@ -197,6 +197,7 @@ defmodule Bonfire.UI.Social.URIAuthTokenTest do
 
       {:ok,
        conn: conn(user: me, account: account),
+       me: me,
        my_path: my_path,
        person_path: person_path,
        old_my: URIAuthToken.sign(me, "my"),
@@ -208,6 +209,13 @@ defmodule Bonfire.UI.Social.URIAuthTokenTest do
 
     defp person_works?(path, token),
       do: conn() |> get(path <> "?token=" <> token) |> response(200) =~ "local post by me"
+
+    # "Reset links" asks first, in the modal
+    defp reset_links(session) do
+      session
+      |> click_button("[data-role=reset_link]", "Reset links")
+      |> click_button("[data-role=reset_confirm]", "Reset links")
+    end
 
     # the token in the RSS link the open modal shows
     defp modal_rss_token(session) do
@@ -252,7 +260,7 @@ defmodule Bonfire.UI.Social.URIAuthTokenTest do
       before_token = modal_rss_token(session)
       assert works?(ctx.my_path, before_token)
 
-      session = click_button(session, "[data-role=reset_link]", "Reset link")
+      session = reset_links(session)
 
       # the same open modal now has a new token, and the older one is refused
       after_token = modal_rss_token(session)
@@ -262,6 +270,73 @@ defmodule Bonfire.UI.Social.URIAuthTokenTest do
       # the feed's older link gets the guest's answer, another feed's still works
       assert_raise(Bonfire.Fail, fn -> get(conn(), ctx.my_path <> "?token=" <> ctx.old_my) end)
       assert person_works?(ctx.person_path, ctx.old_person)
+    end
+
+    # a reset and a pin are both saved in the person's settings, so one made from a stale copy would undo the other, and a link that was reset would work again
+    for {place, path, open} <- [
+          {"the feeds settings", "/settings/user/feeds", nil},
+          {"the feed tabs' panel", "/feed/local", "#feed-tabs-manage button"}
+        ] do
+      test "pinning a feed before and after resetting links in #{place} keeps the pins and the reset", ctx do
+        session = ctx.conn |> visit(unquote(path)) |> wait_async()
+        session = if unquote(open), do: click_button(session, unquote(open), ""), else: session
+
+        pinned = fn ->
+          presets =
+            Bonfire.UI.Social.FeedNavigation.list_presets(
+              current_user: Bonfire.Me.Users.get_current(ctx.me.id)
+            )
+
+          for id <- [:bookmarks, :trending], do: presets[id][:exclude_from_nav] == false
+        end
+
+        [bookmarks?, trending?] = pinned.()
+        assert works?(ctx.my_path, ctx.old_my)
+
+        session =
+          session
+          |> click_button("#pin-feed-preset-bookmarks", "")
+          |> click_button("#feed-preset-my [data-role=open_modal]", "Subscribe in external app")
+          |> reset_links()
+
+        assert_raise(Bonfire.Fail, fn -> get(conn(), ctx.my_path <> "?token=" <> ctx.old_my) end)
+        assert pinned.() == [!bookmarks?, trending?]
+
+        click_button(session, "#pin-feed-preset-trending", "")
+
+        assert pinned.() == [!bookmarks?, !trending?]
+        assert_raise(Bonfire.Fail, fn -> get(conn(), ctx.my_path <> "?token=" <> ctx.old_my) end)
+      end
+    end
+
+    test "resetting a second feed's links from an older copy of the user keeps the first one's reset", ctx do
+      assert {:ok, _} = URIAuthToken.rotate(ctx.me, "my")
+      assert {:ok, _} = URIAuthToken.rotate(ctx.me, "local")
+
+      assert_raise(Bonfire.Fail, fn -> get(conn(), ctx.my_path <> "?token=" <> ctx.old_my) end)
+    end
+
+    test "\"Keep links\" in a feed's modal leaves its links working", ctx do
+      session =
+        ctx.conn
+        |> visit("/settings/user/feeds")
+        |> wait_async()
+        |> click_button("#feed_subscribe_my_ [data-role=open_modal]", "Subscribe in external app")
+
+      token = modal_rss_token(session)
+
+      session =
+        session
+        |> click_button("[data-role=reset_link]", "Reset links")
+        |> assert_has("[data-role=reset_confirm]")
+        |> click_button("[data-role=reset_cancel]", "Keep links")
+        |> refute_has("[data-role=reset_confirm]")
+        |> assert_has("[data-role=reset_link]")
+
+      # each render signs a new token, so the links' text differs, but the older ones still work
+      assert works?(ctx.my_path, modal_rss_token(session))
+      assert works?(ctx.my_path, token)
+      assert works?(ctx.my_path, ctx.old_my)
     end
 
     test "a person's modal has Reset link, which ends the person's, group's and topic's links",
@@ -277,7 +352,7 @@ defmodule Bonfire.UI.Social.URIAuthTokenTest do
       before_token = modal_rss_token(session)
       assert person_works?(ctx.person_path, before_token)
 
-      session = click_button(session, "[data-role=reset_link]", "Reset link")
+      session = reset_links(session)
 
       refute person_works?(ctx.person_path, ctx.old_person)
       assert works?(ctx.my_path, ctx.old_my)
@@ -355,6 +430,10 @@ defmodule Bonfire.UI.Social.URIAuthTokenTest do
         if Bonfire.Common.Extend.extension_enabled?(:bonfire_gatherings),
           do: ["a[href^='webcal://'][href*='/feed/bookmarks/']"],
           else: []
+
+      # only here is the `webcal:` item called this, not in the menu of `/events`
+      if calendar != [],
+        do: assert(html |> Floki.find("[data-role=add_ics]") |> Floki.text() =~ "This device")
 
       tokens =
         for selector <-
