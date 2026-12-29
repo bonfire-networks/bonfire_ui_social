@@ -96,6 +96,7 @@ defmodule Bonfire.UI.Social.FederationStatusSignatureNotesTest do
 
     assert html =~ "Fetching remote file", "control: the job is listed"
     assert html =~ "media-origin-filled.example.com"
+
     refute html =~ "/data/uploads",
            "our storage path is on the page: #{inspect(Regex.scan(~r/.{0,200}\/data\/uploads.{0,100}/s, html))}"
   end

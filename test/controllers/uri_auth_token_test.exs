@@ -277,7 +277,8 @@ defmodule Bonfire.UI.Social.URIAuthTokenTest do
           {"the feeds settings", "/settings/user/feeds", nil},
           {"the feed tabs' panel", "/feed/local", "#feed-tabs-manage button"}
         ] do
-      test "pinning a feed before and after resetting links in #{place} keeps the pins and the reset", ctx do
+      test "pinning a feed before and after resetting links in #{place} keeps the pins and the reset",
+           ctx do
         session = ctx.conn |> visit(unquote(path)) |> wait_async()
         session = if unquote(open), do: click_button(session, unquote(open), ""), else: session
 
@@ -309,7 +310,8 @@ defmodule Bonfire.UI.Social.URIAuthTokenTest do
       end
     end
 
-    test "resetting a second feed's links from an older copy of the user keeps the first one's reset", ctx do
+    test "resetting a second feed's links from an older copy of the user keeps the first one's reset",
+         ctx do
       assert {:ok, _} = URIAuthToken.rotate(ctx.me, "my")
       assert {:ok, _} = URIAuthToken.rotate(ctx.me, "local")
 
