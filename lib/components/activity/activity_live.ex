@@ -858,10 +858,14 @@ defmodule Bonfire.UI.Social.ActivityLive do
       can_read: true
     )
     |> Enum.flat_map(fn {component, component_assigns} ->
-      template = :"#{filename_for_module_template(component)}_#{format}"
-
       # a component the page shows but an email cannot (its buttons and menus) has no template, and is left out without a warning; one that has a template and fails is reported by `maybe_apply/3`
-      with true <- Code.ensure_loaded?(component) and function_exported?(component, template, 1),
+      # once the component is loaded, the name of a template it has is an atom
+      with true <- Code.ensure_loaded?(component),
+           template when not is_nil(template) <-
+             Bonfire.Common.Types.maybe_to_atom!(
+               "#{filename_for_module_template(component)}_#{format}"
+             ),
+           true <- function_exported?(component, template, 1),
            rendered when not is_nil(rendered) <-
              maybe_apply(component, template, [Map.merge(assigns, component_assigns || %{})],
                fallback_return: nil

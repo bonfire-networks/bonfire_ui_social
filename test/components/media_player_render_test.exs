@@ -168,6 +168,31 @@ defmodule Bonfire.UI.Social.Activity.MediaPlayerRenderTest do
     end
   end
 
+  describe "Twitter card players" do
+    @twitter_player "https://player.example.com/embed/1"
+
+    defp twitter_player(player) do
+      media(
+        path: "https://video.example.com/watch/1",
+        media_type: "video/embed",
+        metadata: %{"twitter" => %{"card" => "player", "player" => player}}
+      )
+    end
+
+    test "control: a page's Twitter card player URL plays in an iframe" do
+      assert render_media(twitter_player(@twitter_player)) =~
+               ~r/<iframe[^>]*src="#{Regex.escape(@twitter_player)}/
+    end
+
+    # Unfurl nests `twitter:player:width` and `twitter:player:height` under `twitter:player`, which then becomes a map
+    test "a Twitter card player with its own size plays in an iframe" do
+      player = %{"url" => @twitter_player, "width" => "640", "height" => "400"}
+
+      assert render_media(twitter_player(player)) =~
+               ~r/<iframe[^>]*src="#{Regex.escape(@twitter_player)}/
+    end
+  end
+
   # a `rich` oEmbed (SoundCloud, Spotify, Bandcamp…: oEmbed has no `audio` type) plays in place as a `video` one does: our own iframe of the provider's iframe `src`, never the provider's HTML
   describe "rich oEmbed players" do
     @soundcloud_html ~s|<iframe width="100%" height="166" scrolling="no" frameborder="no" src="https://w.soundcloud.com/player/?url=https%3A%2F%2Fapi.soundcloud.com%2Ftracks%2F1"></iframe><script>alert(1)</script>|

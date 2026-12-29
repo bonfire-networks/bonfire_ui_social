@@ -31,7 +31,7 @@
         id="object_header_thread_title"
         title_text={l("Edit the thread title")}
         no_actions
-        {%{"phx-submit" => "Bonfire.Social.Objects:set_name"}}
+        form_opts={%{"phx-submit": "Bonfire.Social.Objects:set_name"}}
       >
         <Field name={:thread} class="my-4">
           <TextInput

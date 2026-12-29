@@ -940,6 +940,9 @@ defmodule Bonfire.UI.Social.ExportController do
   end
 
   def media_stream(path, "http" <> _ = uri, fun) do
+    # another site can choose this URL, and the page is opened from the person's own disk
+    uri = Text.escape_html(uri)
+
     fun.(path, ["<!DOCTYPE HTML>
     <html>
       <head>

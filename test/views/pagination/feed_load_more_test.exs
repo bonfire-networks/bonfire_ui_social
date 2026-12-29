@@ -43,8 +43,9 @@ defmodule Bonfire.UI.Social.Feeds.LoadMoreTest do
         |> assert_has("#main-content [data-id=profile_name]", count: 4)
     end
 
-    test "Load more works in Search page" do
-    end
+    # TODO
+    # test "Load more works in Search page" do
+    # end
 
     # NOTE: messages-list pagination + infinite-scroll is covered by
     # Bonfire.UI.Messages.InfiniteScrollTest (co-located with the MessageThreadsLive

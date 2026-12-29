@@ -14,7 +14,7 @@
             />
           {#else}
             {#case Bonfire.Files.Media.og_video_url(@media) ||
-                e(@media, :metadata, "twitter", "player", nil) ||
+                Bonfire.Files.Media.twitter_player_url(@media) ||
                 MediaLive.oembed_player_url(@media)}
               {#match url when is_binary(url)}
                 {!-- TODO: url |> String.replace("youtube.com", "yewtu.be") --}
@@ -199,7 +199,7 @@
                       {#case MediaLive.peertube_embed_url(@media) ||
                           MediaLive.oembed_player_url(@media) ||
                           Bonfire.Files.Media.og_video_url(@media) ||
-                          e(@media, :metadata, "twitter", "player", nil)}
+                          Bonfire.Files.Media.twitter_player_url(@media)}
                         {#match embed_url when is_binary(embed_url)}
                           {#if !(@show_embed || @autoplay) && socket_connected?(@__context__)}
                             {!-- Preview thumbnail with action buttons overlay --}

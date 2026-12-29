@@ -5,6 +5,10 @@ import vm from "node:vm";
 
 const hookUrl = new URL("../lib/components/feeds/feed_live.hooks.js", import.meta.url);
 const hookSource = fs.readFileSync(hookUrl, "utf8");
+const rejoinPlaceSource = fs.readFileSync(
+  new URL("../../bonfire_ui_common/assets/js/rejoin_place.js", import.meta.url),
+  "utf8",
+);
 
 function activity(id, top, bottom, { hidden = false, fresh = false } = {}) {
   const position = { top, bottom };
@@ -25,10 +29,13 @@ function activity(id, top, bottom, { hidden = false, fresh = false } = {}) {
 
 // the hooks are ES modules, so swap the export for globals the sandbox can hand back
 function runnableSource() {
-  return hookSource.replace(
-    /export\s+\{[^}]+\};\s*$/,
-    "globalThis.__FeedScrollTracker = FeedScrollTracker; globalThis.__FeedJumpToTop = FeedJumpToTop;",
-  );
+  const hooks = hookSource
+    .replace(/^import .*$/gm, "")
+    .replace(
+      /export\s+\{[^}]+\};\s*$/,
+      "globalThis.__FeedScrollTracker = FeedScrollTracker; globalThis.__FeedJumpToTop = FeedJumpToTop; globalThis.__rejoinParams = rejoinParams;",
+    );
+  return `${rejoinPlaceSource.replace(/^export /gm, "")}\n${hooks}`;
 }
 
 function flushPromises() {
@@ -195,6 +202,7 @@ function loadTracker({
     scrollCalls,
     timers,
     tracker,
+    rejoinParams: context.__rejoinParams,
     window,
     prependActivities(...candidates) {
       activities.unshift(...candidates);
@@ -676,7 +684,7 @@ function loadJumpToTop({ initialScrollY = 0, reducedMotion = null } = {}) {
 
 // After a reconnect the server resumes any feed from the post the page shows as the socket comes back: the hook reports it for the join's params, and restores it even on feeds that save no position, without saving anything there.
 // values made in the hook's sandbox have another realm's prototypes, which deepEqual compares
-const rejoinParams = (state) => JSON.parse(JSON.stringify(state.window.Bonfire.feedRejoinParams()));
+const rejoinParams = (state) => JSON.parse(JSON.stringify(state.rejoinParams()));
 
 test("a rejoin reports the feed and the first post on screen, read as the socket comes back", () => {
   const first = "01KTEST0000000000000000001";

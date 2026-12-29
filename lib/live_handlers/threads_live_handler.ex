@@ -738,111 +738,22 @@ defmodule Bonfire.Social.Threads.LiveHandler do
   def load_thread_maybe_async(%Phoenix.LiveView.Socket{} = socket, show_loader, reset_stream) do
     socket_connected = user_socket_connected?(socket)
     current_user = current_user(socket)
+    rejoin_opts = rejoin_load_opts(assigns(socket), reset_stream)
 
     # Allow callers (e.g. benchmarks) to force synchronous loading via Process.put(:sync_load_thread, true).
 
     if (socket_connected || current_user != nil) && Config.env() != :test &&
          !ProcessTree.get(:sync_load_thread) do
       if socket_connected do
-        debug("socket connected, so load async")
-        pid = self()
-
-        object = e(assigns(socket), :object, nil)
-        activity = e(assigns(socket), :activity, nil)
-        thread_id = e(assigns(socket), :thread_id, nil) || id(object)
-        component_id = e(assigns(socket), :id, nil) || thread_id
-
-        apply_task(
-          :start_async,
-          fn ->
-            participants =
-              Threads.list_participants(activity || object, thread_id,
-                current_user: current_user,
-                limit: 20
-              )
-
-            # NOTE: derives from `activity.tree.parent`, which only feed pages preload
-            # (feed_postload). The preview modal loads activities without that phase, so
-            # load it on demand here — otherwise the thread-context widget only shows on
-            # the full discussion/post page and not in the preview.
-            thread_context_widget =
-              case maybe_load_published_in(activity, nil) do
-                %{id: _} = parent ->
-                  [{Bonfire.UI.Social.WidgetThreadContextLive, [category: parent]}]
-
-                _ ->
-                  []
-              end
-
-            participant_widgets =
-              if participants != [] do
-                reply_counts = Threads.reply_counts_per_subject(thread_id)
-
-                [
-                  {Bonfire.UI.Social.WidgetParticipantsLive,
-                   [participants: participants, reply_counts: reply_counts]}
-                ]
-              else
-                []
-              end
-
-            secondary_widgets = thread_context_widget ++ participant_widgets
-
-            if secondary_widgets != [] do
-              send(
-                pid,
-                {:assign,
-                 preview_sidebar_widgets: [
-                   users: [
-                     secondary: secondary_widgets
-                   ],
-                   guests: [
-                     secondary: nil
-                   ]
-                 ]}
-              )
-            end
-          end,
-          socket: socket,
-          id: "load_thread_meta"
-        )
-
-        apply_task(
-          :start_async,
-          fn ->
-            # Query comments asynchronously
-            {replies, assigns} = load_thread_assigns(socket, thread_id)
-
-            # TODO: use first or last depending on sort order
-            last_reply = List.first(replies)
-
-            # send comments
-            send_thread_updates(
-              pid,
-              component_id,
-              {replies,
-               assigns ++
-                 [
-                   loaded_async: thread_id,
-                   reset_stream: reset_stream,
-                   last_reply_id: id(last_reply) || false
-                 ]},
-              nil,
-              current_user: current_user
-            )
-          end,
-          socket: socket,
-          id: "load_thread_comments"
-        )
+        load_thread_meta_async(socket)
+        load_replies_when_connected(socket, show_loader, reset_stream, rejoin_opts)
       else
         debug("socket NOT connected, but logged in, so no need to load for SEO")
+        assign(socket, loading: show_loader)
       end
-
-      socket
-      |> assign(loading: show_loader)
     else
       debug("socket not connected or not logged in, just load thread")
-      load_thread(socket, reset: reset_stream)
+      load_thread(socket, reset: reset_stream, load_opts: rejoin_opts)
     end
   end
 
@@ -852,10 +763,147 @@ defmodule Bonfire.Social.Threads.LiveHandler do
     load_thread(socket_or_opts, reset: reset_stream)
   end
 
-  @doc "Loads a thread synchronously, honouring stream resets so fresh results replace previously loaded branches."
+  # LiveView removes streamed entries that a rejoin doesn't insert again, so after a reconnect the replies have to load in the join itself
+  defp load_replies_when_connected(socket, _show_loader, reset_stream, rejoin_opts)
+       when is_list(rejoin_opts) do
+    debug("socket reconnected, so load in the join")
+    load_thread(socket, reset: reset_stream, load_opts: rejoin_opts)
+  end
+
+  defp load_replies_when_connected(socket, show_loader, reset_stream, _rejoin_opts) do
+    debug("socket connected, so load async")
+    load_replies_async(socket, reset_stream)
+    assign(socket, loading: show_loader)
+  end
+
+  defp load_thread_meta_async(socket) do
+    pid = self()
+    current_user = current_user(socket)
+
+    object = e(assigns(socket), :object, nil)
+    activity = e(assigns(socket), :activity, nil)
+    thread_id = e(assigns(socket), :thread_id, nil) || id(object)
+
+    apply_task(
+      :start_async,
+      fn ->
+        participants =
+          Threads.list_participants(activity || object, thread_id,
+            current_user: current_user,
+            limit: 20
+          )
+
+        # NOTE: derives from `activity.tree.parent`, which only feed pages preload (feed_postload). The preview modal loads activities without that phase, so load it on demand here, otherwise the thread-context widget only shows on the full discussion/post page and not in the preview.
+        thread_context_widget =
+          case maybe_load_published_in(activity, nil) do
+            %{id: _} = parent ->
+              [{Bonfire.UI.Social.WidgetThreadContextLive, [category: parent]}]
+
+            _ ->
+              []
+          end
+
+        participant_widgets =
+          if participants != [] do
+            reply_counts = Threads.reply_counts_per_subject(thread_id)
+
+            [
+              {Bonfire.UI.Social.WidgetParticipantsLive,
+               [participants: participants, reply_counts: reply_counts]}
+            ]
+          else
+            []
+          end
+
+        secondary_widgets = thread_context_widget ++ participant_widgets
+
+        if secondary_widgets != [] do
+          send(
+            pid,
+            {:assign,
+             preview_sidebar_widgets: [
+               users: [
+                 secondary: secondary_widgets
+               ],
+               guests: [
+                 secondary: nil
+               ]
+             ]}
+          )
+        end
+      end,
+      socket: socket,
+      id: "load_thread_meta"
+    )
+  end
+
+  defp load_replies_async(socket, reset_stream) do
+    pid = self()
+    current_user = current_user(socket)
+
+    thread_id = e(assigns(socket), :thread_id, nil) || id(e(assigns(socket), :object, nil))
+    component_id = e(assigns(socket), :id, nil) || thread_id
+
+    apply_task(
+      :start_async,
+      fn ->
+        # Query comments asynchronously
+        {replies, assigns} = load_thread_assigns(socket, thread_id)
+
+        # TODO: use first or last depending on sort order
+        last_reply = List.first(replies)
+
+        # send comments
+        send_thread_updates(
+          pid,
+          component_id,
+          {replies,
+           assigns ++
+             [
+               loaded_async: thread_id,
+               reset_stream: reset_stream,
+               last_reply_id: id(last_reply) || false
+             ]},
+          nil,
+          current_user: current_user
+        )
+      end,
+      socket: socket,
+      id: "load_thread_comments"
+    )
+  end
+
+  @doc "How to load a thread in the join after a reconnect, from what the browser had loaded and showed of it (`thread_rejoin`, see `thread_live.hooks.js`). `nil` when it should load as usual: on a first visit, for a thread that wasn't on the page, or once the reader changes the view (`reset_stream`)."
+  def rejoin_load_opts(assigns, reset_stream)
+
+  def rejoin_load_opts(_assigns, true), do: nil
+
+  def rejoin_load_opts(assigns, _reset_stream) do
+    thread_id = e(assigns, :thread_id, nil) || id(e(assigns, :object, nil))
+
+    # empty on a first visit (see `Bonfire.UI.Common.LivePlugs.Helpers`)
+    case e(assigns, :__context__, :client_threads_rejoined, nil) do
+      %{^thread_id => place} ->
+        rejoin_place_opts(place, Config.get(:thread_rejoin_max_root_replies, 45))
+
+      _ ->
+        nil
+    end
+  end
+
+  # beyond the limit, showing the reply that was on screen would leave a gap before it, so it's left out
+  defp rejoin_place_opts(%{loaded: loaded}, max) when is_integer(loaded) and loaded > max,
+    do: [root_limit: max]
+
+  defp rejoin_place_opts(%{loaded: loaded, reply_id: reply_id}, _max),
+    do: [root_limit: loaded, rejoined_reply_id: reply_id]
+
+  @doc "Loads a thread synchronously, honouring stream resets so fresh results replace previously loaded branches. `load_opts` go to `load_thread_assigns/3`."
   def load_thread(socket, opts \\ []) do
+    {load_opts, opts} = Keyword.pop(opts, :load_opts)
+
     with {replies, assigns} when is_list(replies) and is_list(assigns) <-
-           load_thread_assigns(socket) do
+           load_thread_assigns(socket, nil, load_opts || []) do
       thread_mode = e(assigns, :thread_mode, nil)
       assigns = mark_loaded(assigns)
       current_user = current_user(assigns) || current_user(socket)
@@ -933,7 +981,13 @@ defmodule Bonfire.Social.Threads.LiveHandler do
       do: {reply_id, level + max_depth(current_user: current_user(context))}
   end
 
-  def load_thread_assigns(socket, thread_id \\ nil) do
+  # the reply's ancestors are found when loading (see `Threads.list_replies/2`)
+  defp include_rejoined_reply(include_path_ids, nil), do: include_path_ids
+
+  defp include_rejoined_reply(include_path_ids, reply_id),
+    do: List.wrap(include_path_ids) ++ [reply_id]
+
+  def load_thread_assigns(socket, thread_id \\ nil, load_opts \\ []) do
     debug("load comments")
     assigns = assigns(socket)
     thread_id = thread_id || e(assigns, :thread_id, e(assigns, :object, :id, nil))
@@ -942,7 +996,13 @@ defmodule Bonfire.Social.Threads.LiveHandler do
       debug("loading by thread_id")
       # debug(assigns)
 
-      include_path_ids = e(assigns, :include_path_ids, nil)
+      rejoined_reply_id = load_opts[:rejoined_reply_id]
+
+      include_path_ids =
+        assigns
+        |> e(:include_path_ids, nil)
+        |> include_rejoined_reply(rejoined_reply_id)
+
       include_descendants_of = e(assigns, :include_descendants_of, nil)
       thread_mode = e(assigns, :thread_mode, nil)
       sort_by = e(assigns, :sort_by, nil)
@@ -970,6 +1030,7 @@ defmodule Bonfire.Social.Threads.LiveHandler do
         max_depth: max_depth,
         include_path_ids: include_path_ids,
         include_descendants_of: include_descendants_of,
+        root_limit: load_opts[:root_limit],
         thread_mode: thread_mode,
         sort_by: sort_by,
         sort_order: sort_order,
@@ -1007,6 +1068,7 @@ defmodule Bonfire.Social.Threads.LiveHandler do
                {reply_id, depth} -> %{reply_id => depth}
                _ -> nil
              end,
+           rejoined_reply_id: rejoined_reply_id,
            reply_count: reply_count,
            has_replies: reply_count > 0,
            thread_boost_count:
