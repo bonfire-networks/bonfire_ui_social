@@ -290,9 +290,10 @@ defmodule Bonfire.UI.Social.ExportTest do
       assert paths == Enum.uniq(paths)
     end
 
-    test "a remote link's redirect page holds its URL escaped, so the URL can't add HTML to it", %{
-      user: user
-    } do
+    test "a remote link's redirect page holds its URL escaped, so the URL can't add HTML to it",
+         %{
+           user: user
+         } do
       url = ~s(https://remote.local/a?x=1&y="><script>alert(1\)</script>)
 
       assert {:ok, media} =
