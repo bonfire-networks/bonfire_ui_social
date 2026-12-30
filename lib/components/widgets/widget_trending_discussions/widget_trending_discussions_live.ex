@@ -2,8 +2,8 @@ defmodule Bonfire.UI.Social.WidgetTrendingDiscussionsLive do
   @moduledoc """
   Widget rendering the most replied discussions of the last few days
   (`:trending_discussions` preset), as a carousel or stacked (`layout/1`). Each card is a standard `ActivityLive`
-  whose actions are swapped for `DiscussionPreviewActionsLive` (reply counter
-  + participants facepile) via the `custom_actions` prop.
+  whose actions are swapped for `DiscussionPreviewActionsLive` (last reply
+  + reply counter) via the `custom_actions` prop.
   Results are cached per user and limit for 1 hour to avoid reloading on
   every LiveView render.
   """

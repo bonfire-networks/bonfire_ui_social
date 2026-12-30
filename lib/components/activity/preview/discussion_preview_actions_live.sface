@@ -1,50 +1,48 @@
 <div
   data-role="discussion_preview_actions"
-  class="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 pt-0.5 text-xs text-muted sm:text-sm"
+  class="flex min-h-6 min-w-0 items-center gap-4 pt-0.5 text-xs text-muted sm:text-sm"
 >
-  <span data-role="reply_count" class="flex items-center gap-1.5">
-    <#Icon iconify="ph:chat-circle" class="size-4" />
-    {#case display_reply_count(@activity, @reply_count)}
-      {#match 1}
-        <span>{l("1 reply")}</span>
-      {#match count}
-        <span>{l("%{count} replies", count: count)}</span>
-    {/case}
-  </span>
+  {#case e(@last_reply, :subject, nil)}
+    {#match nil}
+    {#match replier}
+      <span data-role="last_reply" class="flex min-w-0 items-center gap-2 overflow-hidden">
+        <span class="shrink-0" aria-hidden="true">
+          <Bonfire.UI.Common.AvatarLive
+            parent_id={deterministic_dom_id(
+              __MODULE__,
+              id(replier),
+              "last_replier",
+              @activity_component_id || id(@activity)
+            )}
+            user_id={id(replier)}
+            src={Media.avatar_url(replier)}
+            title={Bonfire.Social.Threads.participants_names([replier])}
+            showing_within={:widget}
+            wrapper_class="size-6 border-0 avatar !flex"
+            class="size-6 rounded-full bg-base-100"
+            bg_class="h-full w-full overflow-hidden rounded-full"
+          />
+        </span>
+        <span class="flex min-w-0 gap-1">
+          <span class="truncate font-medium text-base-content">{Bonfire.Social.Threads.participants_names([replier])}</span>
+          <span class="shrink-0 whitespace-nowrap">
+            {l("replied")}
+            <Bonfire.UI.Common.DateTimeLive
+              object_id={@last_reply.id}
+              date_ago={DatesTimes.date_from_now(@last_reply.id, format: :short)}
+              parent_id={@activity_component_id || id(@activity)}
+            />
+          </span>
+        </span>
+      </span>
+  {/case}
 
-  <span
-    :if={@participants != [] || @participants_more_count > 0}
-    data-role="thread_participants"
-    class="flex min-w-0 items-center gap-2"
-    title={if @participants != [],
-      do:
-        l("Also in this discussion: %{names}",
-          names: Bonfire.Social.Threads.participants_names(@participants, ", ")
-        )}
-  >
-    <span :if={@participants != []} class="flex shrink-0 -space-x-1.5">
-      {#for participant <- @participants}
-        <Bonfire.UI.Common.AvatarLive
-          parent_id={deterministic_dom_id(
-            __MODULE__,
-            id(participant),
-            "trending_participant",
-            @activity_component_id || id(@activity)
-          )}
-          user_id={id(participant)}
-          src={Media.avatar_url(participant)}
-          title={e(participant, :profile, :name, nil) ||
-            e(participant, :character, :username, nil)}
-          showing_within={:widget}
-          wrapper_class="size-6 border-0 avatar !flex"
-          class="size-6 rounded-full bg-base-100 ring-2 ring-base-100"
-          bg_class="h-full w-full overflow-hidden rounded-full"
-        />
-      {/for}
-    </span>
-    <span :if={@participants_more_count == 1}>{l("1 other")}</span>
-    <span :if={@participants_more_count > 1}>
-      {l("%{count} others", count: @participants_more_count)}
-    </span>
+  <span data-role="reply_count" class="ml-auto flex shrink-0 items-center gap-1.5 tabular-nums">
+    <#Icon iconify="ph:chat-circle" class="size-4" />
+    {#case @thread_reply_count || @reply_count || 0}
+      {#match count}
+        <span aria-hidden="true">{count}</span>
+        <span class="sr-only">{if count == 1, do: l("1 reply"), else: l("%{count} replies", count: count)}</span>
+    {/case}
   </span>
 </div>

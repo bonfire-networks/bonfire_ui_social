@@ -6,35 +6,20 @@ defmodule Bonfire.UI.Social.DiscussionPreviewActionsTest do
 
   alias Bonfire.UI.Social.Activity.DiscussionPreviewActionsLive
 
-  test "display_reply_count sums the thread root's counts when its content is preloaded" do
-    activity = %{
-      replied: %{
-        thread: %{
-          post_content: %{html_body: "root post"},
-          replied: %{nested_replies_count: 3, direct_replies_count: 2}
-        }
-      }
-    }
-
-    assert DiscussionPreviewActionsLive.display_reply_count(activity, 7) == 5
-  end
-
-  test "display_reply_count falls back to the prepared count without a thread root" do
-    assert DiscussionPreviewActionsLive.display_reply_count(%{}, 7) == 7
-    assert DiscussionPreviewActionsLive.display_reply_count(nil, nil) == 0
-  end
-
   describe "update_many/1" do
     setup do
       test_pid = self()
 
-      Repatch.patch(Bonfire.Social.Threads, :attach_participants, fn cards, _user ->
-        send(test_pid, {:participants_loaded, length(cards)})
+      Repatch.patch(Bonfire.Social.Threads, :attach_last_replies, fn cards, _user ->
+        send(test_pid, {:last_replies_loaded, length(cards)})
 
-        Enum.map(
-          cards,
-          &Map.merge(&1, %{participants: [%{id: "someone"}], participants_more_count: 0})
-        )
+        # "quiet" has no replies
+        Enum.map(cards, fn card ->
+          Map.merge(card, %{
+            last_reply: if(card.id != "quiet", do: %{id: "a reply"}),
+            thread_reply_count: if(card.id != "quiet", do: 3, else: 0)
+          })
+        end)
       end)
 
       :ok
@@ -45,23 +30,31 @@ defmodule Bonfire.UI.Social.DiscussionPreviewActionsTest do
         {%{id: id, activity: %{id: "activity_#{id}"}},
          %Phoenix.LiveView.Socket{assigns: Map.merge(%{__changed__: %{}}, socket_assigns)}}
 
-    test "the page's cards get their participants in one batch" do
+    test "the page's cards get their last replies in one batch" do
       assert [
-               %{assigns: %{participants: [%{id: "someone"}]}},
-               %{assigns: %{participants: [%{id: "someone"}]}}
+               %{assigns: %{last_reply: %{id: "a reply"}, thread_reply_count: 3}},
+               %{assigns: %{last_reply: nil, thread_reply_count: 0}}
              ] =
-               DiscussionPreviewActionsLive.update_many([card("a"), card("b")])
+               DiscussionPreviewActionsLive.update_many([card("a"), card("quiet")])
 
-      assert_received {:participants_loaded, 2}
+      assert_received {:last_replies_loaded, 2}
     end
 
-    test "a card that already loaded them keeps them, without querying again" do
-      loaded = %{participants: [%{id: "earlier"}], participants_more_count: 2}
+    test "a card that already loaded it keeps it, without querying again" do
+      loaded = %{last_reply: %{id: "earlier"}, last_reply_loaded: true}
 
-      assert [%{assigns: %{participants: [%{id: "earlier"}], participants_more_count: 2}}] =
+      assert [%{assigns: %{last_reply: %{id: "earlier"}}}] =
                DiscussionPreviewActionsLive.update_many([card("a", loaded)])
 
-      refute_received {:participants_loaded, _}
+      refute_received {:last_replies_loaded, _}
+    end
+
+    test "a card without replies isn't queried again either" do
+      [socket] = DiscussionPreviewActionsLive.update_many([card("quiet")])
+      assert_received {:last_replies_loaded, 1}
+
+      DiscussionPreviewActionsLive.update_many([card("quiet", socket.assigns)])
+      refute_received {:last_replies_loaded, _}
     end
   end
 end
