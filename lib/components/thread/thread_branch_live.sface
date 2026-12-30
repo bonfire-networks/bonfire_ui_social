@@ -14,7 +14,7 @@
       :if={@time_gap_before}
       data-role="time-gap"
       class="flex items-center gap-1.5 pt-1 pb-2 text-xs text-muted"
-      style={"padding-left: calc(var(--comment-base-indent, 0px) + #{4 + (@visual_level - 1) * 34}px)"}
+      style={"padding-left: calc(var(--comment-base-indent, 0px) + 4px + #{@visual_level - 1} * var(--comment-step, 34px))"}
     >
       <#Icon iconify="ph:clock-counter-clockwise-duotone" class="size-3.5 shrink-0" />
       <span>{@time_gap_before}</span>
@@ -28,8 +28,8 @@
     <div class="relative">
       <div
         :if={@parent_visual_level >= 1 && @visual_level > @parent_visual_level && @show_thread_lines}
-        style={"left: calc(var(--comment-base-indent, 0px) + #{20 + (@parent_visual_level - 1) * 34}px); width: 18px; height: calc(var(--comment-top-inset, 0px) + 20px);"}
-        class="absolute top-0 border-l-hair border-b-hair border-divider z-30 pointer-events-none"
+        style={"left: calc(var(--comment-base-indent, 0px) + 20px + #{@parent_visual_level - 1} * var(--comment-step, 34px)); width: calc(var(--comment-step, 34px) - 16px); height: calc(var(--comment-top-inset, 0px) + 20px);"}
+        class="absolute top-0 border-l-hair border-b-hair border-thread-line z-30 pointer-events-none"
       />
       <div
         :if={@show_thread_lines &&
@@ -43,20 +43,22 @@
         id={"line-#{@id}"}
         phx-click={if has_replies?(@threaded_replies) do
           JS.hide(to: "#replies-#{@id}")
-          |> JS.hide(to: "#collapse-minus-#{@id}")
-          |> JS.show(to: "#collapse-plus-#{@id}")
           |> JS.show(to: "#collapse-summary-#{@id}")
           |> JS.set_attribute({"aria-expanded", "false"}, to: "#collapse-toggle-#{@id}")
           |> then(
             &if(@collapsed,
               do: JS.hide(&1, to: "#collapse-toggle-#{@id}"),
-              else: JS.hide(&1, to: "#line-#{@id}")
+              else:
+                &1
+                |> JS.hide(to: "#collapse-minus-#{@id}")
+                |> JS.show(to: "#collapse-plus-#{@id}")
+                |> JS.hide(to: "#line-#{@id}")
             )
           )
         end}
-        style={"left: calc(var(--comment-base-indent, 0px) + #{24 + (@visual_level - 1) * 34}px); top: calc(var(--comment-top-inset, 0px) + 36px)"}
+        style={"left: calc(var(--comment-base-indent, 0px) + 24px + #{@visual_level - 1} * var(--comment-step, 34px)); top: calc(var(--comment-top-inset, 0px) + 36px)"}
         class={
-          "absolute -bottom-1 border-l-hair border-divider z-40 px-1 -ml-1 ",
+          "absolute -bottom-1 border-l-hair border-thread-line z-40 px-1 -ml-1 ",
           "cursor-pointer hover:border-l-2 hover:border-primary":
             current_user_id(@__context__) && has_replies?(@threaded_replies)
         }
@@ -72,7 +74,7 @@
           aria-expanded={if @collapsed, do: "false", else: "true"}
           phx-click={collapse_toggle_js(@id, @collapsed)
           |> JS.toggle_attribute({"aria-expanded", "true", "false"})}
-          style={"#{if @collapsed, do: "display:none; "}left: calc(var(--comment-base-indent, 0px) + #{20 + (@visual_level - 1) * 34}px); transform: translateX(-50%); top: calc(var(--comment-top-inset, 0px) + 54px); width: 32px; height: 32px"}
+          style={"#{if @collapsed, do: "display:none; "}left: calc(var(--comment-base-indent, 0px) + 20px + #{@visual_level - 1} * var(--comment-step, 34px)); transform: translateX(-50%); top: calc(var(--comment-top-inset, 0px) + 54px); width: 32px; height: 32px"}
           class="group absolute z-50 flex items-center justify-center cursor-pointer"
         >
           <span
@@ -81,13 +83,12 @@
           >
             <span
               id={"collapse-minus-#{@id}"}
-              style={if @collapsed, do: "display:none", else: ""}
-              class="text-secondary text-xs font-bold leading-none select-none"
+              class="text-muted text-xs font-bold leading-none select-none"
             >&minus;</span>
             <span
               id={"collapse-plus-#{@id}"}
-              style={if !@collapsed, do: "display:none", else: ""}
-              class="text-secondary text-xs font-bold leading-none select-none"
+              style="display:none"
+              class="text-muted text-xs font-bold leading-none select-none"
             >+</span>
           </span>
         </button>
@@ -138,14 +139,14 @@
           )}
           <div
             class="relative flex items-center"
-            style={"padding-left: calc(var(--comment-base-indent, 0px) + #{34 + (@visual_level - 1) * 34}px)"}
+            style={"padding-left: calc(var(--comment-base-indent, 0px) + 34px + #{@visual_level - 1} * var(--comment-step, 34px))"}
           >
             {!-- Elbow connecting the parent trunk to the more-replies button,
                  same geometry as the child-avatar connector above --}
             <div
               :if={@show_thread_lines}
-              style={"left: calc(var(--comment-base-indent, 0px) + #{20 + (@visual_level - 1) * 34}px); width: 18px; height: 16px;"}
-              class="absolute top-0 border-l-hair border-b-hair border-divider z-30 pointer-events-none"
+              style={"left: calc(var(--comment-base-indent, 0px) + 20px + #{@visual_level - 1} * var(--comment-step, 34px)); width: 18px; height: 16px;"}
+              class="absolute top-0 border-l-hair border-b-hair border-thread-line z-30 pointer-events-none"
             />
             {#if user_socket_connected?(@__context__)}
               <button
@@ -186,13 +187,13 @@
           <div id={"collapse-summary-#{@id}"} class="relative">
             <div
               class="relative flex items-center"
-              style={"padding-left: calc(var(--comment-base-indent, 0px) + #{44 + (@visual_level - 1) * 34}px)"}
+              style={"padding-left: calc(var(--comment-base-indent, 0px) + 44px + #{@visual_level - 1} * var(--comment-step, 34px))"}
             >
               {!-- Elbow connecting the parent trunk to the summary, same geometry as the more-replies button below --}
               <div
                 :if={@show_thread_lines}
-                style={"left: calc(var(--comment-base-indent, 0px) + #{20 + (@visual_level - 1) * 34}px); width: 18px; height: 16px;"}
-                class="absolute top-0 border-l-hair border-b-hair border-divider z-30 pointer-events-none"
+                style={"left: calc(var(--comment-base-indent, 0px) + 20px + #{@visual_level - 1} * var(--comment-step, 34px)); width: 18px; height: 16px;"}
+                class="absolute top-0 border-l-hair border-b-hair border-thread-line z-30 pointer-events-none"
               />
               <button
                 data-id="expand_collapsed_replies"
@@ -246,8 +247,8 @@
                        takes over. See THREAD_LINES.md §8 v4. --}
                   <div
                     :if={@show_thread_lines && more_siblings_below?(@comment, index, @threaded_replies_count)}
-                    style={"left: calc(var(--comment-base-indent, 0px) + #{20 + (@visual_level - 1) * 34}px)"}
-                    class="absolute top-4.5 bottom-0 border-l-hair border-divider z-0 pointer-events-none"
+                    style={"left: calc(var(--comment-base-indent, 0px) + 20px + #{@visual_level - 1} * var(--comment-step, 34px))"}
+                    class="absolute top-4.5 bottom-0 border-l-hair border-thread-line z-0 pointer-events-none"
                   />
                   <StatefulComponent
                     module={maybe_component(Bonfire.UI.Social.ThreadBranchLive, @__context__)}

@@ -219,18 +219,22 @@ defmodule Bonfire.UI.Social.ThreadBranchLive do
   The client-side command chain that swaps a branch between collapsed and expanded.
 
   Auto-collapsed branches include the `+/−` junction button in the chain (the summary row is their expand affordance) but never toggle the trunk line — it stays visible in both states, connecting the comment's avatar to the summary elbow. Manual collapse has no summary row, so the line toggles along with the replies.
+
+  The `+/−` signs only swap on manual collapse: the auto-collapsed button is hidden while folded, so it only ever needs its `−`, and `JS.toggle` would show both signs because it reads anything inside a hidden parent as hidden.
   """
   def collapse_toggle_js(id, auto_collapsed?) do
     js =
       JS.toggle(to: "#replies-#{id}")
-      |> JS.toggle(to: "#collapse-minus-#{id}")
-      |> JS.toggle(to: "#collapse-plus-#{id}")
       |> JS.toggle(to: "#collapse-summary-#{id}")
 
     # display: "flex" because JS.toggle re-shows as display:block, breaking the button's flex centering
     if auto_collapsed?,
       do: JS.toggle(js, to: "#collapse-toggle-#{id}", display: "flex"),
-      else: JS.toggle(js, to: "#line-#{id}")
+      else:
+        js
+        |> JS.toggle(to: "#collapse-minus-#{id}")
+        |> JS.toggle(to: "#collapse-plus-#{id}")
+        |> JS.toggle(to: "#line-#{id}")
   end
 
   # gaps shorter than this between adjacent comments don't get a time-gap marker

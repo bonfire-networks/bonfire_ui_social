@@ -37,7 +37,7 @@
     no_actions
   >
     <:open_btn>
-      <#Icon iconify="ph:plus" class="size-5" />
+      <#Icon iconify="heroicons:plus" class="size-5" />
     </:open_btn>
     <Bonfire.UI.Social.FeedTabsPanelLive id="feed_tabs_panel" />
   </Bonfire.UI.Common.OpenModalLive>

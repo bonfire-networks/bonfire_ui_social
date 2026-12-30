@@ -59,7 +59,7 @@
     <span
       :if={@showing_within not in [:smart_input, :pinned]}
       data-id="subject_secondary"
-      class="flex items-center gap-1 text-sm text-muted leading-snug"
+      class="flex items-center gap-1 min-w-0 max-w-full text-sm text-muted leading-snug"
     >
       <LinkLive
         :if={@character_username && @showing_within not in [:smart_input, :pinned]}
@@ -71,7 +71,7 @@
           "aria-label": l("%{name}'s profile", name: @profile_name)
         ]}
         parent_id={deterministic_dom_id(__MODULE__, @subject_id, "subject_username", @parent_id)}
-        class="link link-hover truncate max-w-37.5 lg:max-w-[250px] subject_username"
+        class="link link-hover truncate min-w-0 subject_username"
         to={@path}
       >
         @{@character_username}
@@ -88,15 +88,18 @@
 
       <span class="text-muted shrink-0" aria-hidden="true">·</span>
 
-      <Bonfire.UI.Social.Activity.LinkToActivityLive permalink={@permalink}>
-        <Bonfire.UI.Common.DateTimeLive
-          date_ago={@date_ago}
-          activity_id={@activity_id}
-          object_id={@object_id}
-          parent_id={deterministic_dom_id(__MODULE__, nil, nil, @parent_id)}
-        />
-      </Bonfire.UI.Social.Activity.LinkToActivityLive>
-      <Bonfire.UI.Common.Icons.InstanceIconLive :if={@is_remote} peered={@peered} />
+      {!-- only the handle gives way when the line is narrow, as in deeply nested replies --}
+      <span class="flex items-center gap-1 shrink-0 whitespace-nowrap">
+        <Bonfire.UI.Social.Activity.LinkToActivityLive permalink={@permalink}>
+          <Bonfire.UI.Common.DateTimeLive
+            date_ago={@date_ago}
+            activity_id={@activity_id}
+            object_id={@object_id}
+            parent_id={deterministic_dom_id(__MODULE__, nil, nil, @parent_id)}
+          />
+        </Bonfire.UI.Social.Activity.LinkToActivityLive>
+        <Bonfire.UI.Common.Icons.InstanceIconLive :if={@is_remote} peered={@peered} />
+      </span>
     </span>
   </div>
 </div>

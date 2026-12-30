@@ -75,6 +75,21 @@ defmodule Bonfire.UI.Social.Threads.AutoCollapseTest do
     |> assert_has("[data-id='show_replies'][style*='display: none']", count: 1)
   end
 
+  # an auto-collapsed branch only shows its junction button while unfolded, and `JS.toggle` can't tell the two signs apart while that button is hidden
+  test "a branch that starts folded unfolds to a button showing only the minus sign", %{
+    conn: conn,
+    alice: alice,
+    op: op
+  } do
+    {_r1, _r3} = publish_heavy_branch(alice, op)
+
+    conn
+    |> visit("/discussion/#{op.id}")
+    |> assert_has("[id^='collapse-toggle-'][style*='display: none']", count: 1)
+    |> refute_has("[id^='collapse-minus-'][style*='display: none']")
+    |> refute_has("[data-id='expand_collapsed_replies'][phx-click*='collapse-plus-']")
+  end
+
   test "a branch containing the permalinked reply is not collapsed", %{
     conn: conn,
     alice: alice,
