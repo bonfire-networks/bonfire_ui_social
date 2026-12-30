@@ -82,6 +82,9 @@ defmodule Bonfire.UI.Social.ThreadLive do
 
   data has_replies, :boolean, default: false
 
+  @doc "After a reconnect, the reply that was on screen, for `ThreadPlaceTracker` to scroll back to; `nil` when it wasn't asked for"
+  data rejoined_reply_id, :string, default: nil
+
   @doc "Whether the viewer may pin in this thread, decided once by `LiveHandler.thread_init/1` and passed to each comment; `nil` until then"
   data can_pin_in_thread, :boolean, default: nil
 

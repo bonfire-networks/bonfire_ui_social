@@ -41,7 +41,7 @@
         <Bonfire.UI.Common.OpenModalLive
           id={"#{@id}_edit_title"}
           title_text={l("Edit discussion title")}
-          form_opts={%{"phx-submit" => "Bonfire.Social.Objects:set_name", "phx-target" => "##{@activity_component_id}"}}
+          form_opts={%{"phx-submit": "Bonfire.Social.Objects:set_name", "phx-target": "##{@activity_component_id}"}}
         >
           <input
             name="name"

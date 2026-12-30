@@ -289,6 +289,32 @@ defmodule Bonfire.UI.Social.ExportTest do
       assert Enum.count(paths, &(&1 == first.file.id)) == 1
       assert paths == Enum.uniq(paths)
     end
+
+    test "a remote link's redirect page holds its URL escaped, so the URL can't add HTML to it",
+         %{
+           user: user
+         } do
+      url = ~s(https://remote.local/a?x=1&y="><script>alert(1\)</script>)
+
+      assert {:ok, media} =
+               Bonfire.Files.Media.insert(user, url, %{media_type: "link", size: 0}, %{url: url})
+
+      assert {path, ^url} =
+               ExportController.user_media(user)
+               |> Enum.find(fn {path, _} -> path == "/data/links/#{media.id}.html" end)
+
+      html =
+        ExportController.media_stream(path, url, fn ^path, content ->
+          IO.iodata_to_binary(content)
+        end)
+
+      refute html =~ "<script"
+
+      # once parsed, the link and the redirect still go to the exact URL
+      document = Floki.parse_document!(html)
+      assert Floki.attribute(document, "a", "href") == [url]
+      assert Floki.attribute(document, "meta", "content") == ["0; url=#{url}"]
+    end
   end
 
   describe "zip archive" do

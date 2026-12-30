@@ -1,7 +1,7 @@
 <Bonfire.UI.Common.OpenModalLive
   id={deterministic_dom_id("edit_post", id(@object), @activity_component_id, @parent_id)}
   title_text={l("Edit")}
-  form_opts={%{"phx-submit" => "Bonfire.Posts:edit", "phx-target" => "##{@activity_component_id}"}}
+  form_opts={%{"phx-submit": "Bonfire.Posts:edit", "phx-target": "##{@activity_component_id}"}}
 >
   <input type="hidden" name="post_id" value={id(@object)}>
 
