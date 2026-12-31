@@ -500,6 +500,12 @@ defmodule Bonfire.Social.Feeds.LiveHandler do
     {:noreply, socket}
   end
 
+  def handle_info({:count_set, %{feed_id: feed_id, count: count}}, socket) do
+    debug(feed_id, "count_set")
+    forward_to_badge_counter(socket, feed_id, count_loaded: true, count: count, feed_id: feed_id)
+    {:noreply, socket}
+  end
+
   # `PersistentLive` hosts no `FeedLive`, so there is no feed to update: leave it unhandled (the flag `LiveHandlers` sets when no handler matches) before any query, so the router falls through to the view's own `handle_info` clause
   def handle_info({:new_activity, _data}, %{view: Bonfire.UI.Common.PersistentLive} = socket),
     do: {:noreply, assign(socket, :__no_handle_info_handled__, true)}
@@ -2939,12 +2945,12 @@ defmodule Bonfire.Social.Feeds.LiveHandler do
     end)
   end
 
-  # What an activity was for can be told only by its edge for some verbs (a like carrying an emoji, a join that answers an event: see `Bonfire.Social.Activities.experienced_as/3`), so the activities of those verbs (`:postload_edge_verbs`) that do not carry their edge get it here: one query for the page, and none when the page has no such activity.
+  # What an activity was for can be told only by its edge for some verbs (a like carrying an emoji, a join that answers an event, an invite that shares a post: see `Bonfire.Social.Activities.experienced_as/3`), so the activities of those verbs (`:postload_edge_verbs`) that do not carry their edge get it here: one query for the page, and none when the page has no such activity.
   defp preload_edges_of_verbs(activities) do
     import Ecto.Query, only: [from: 2]
 
     verb_ids =
-      Bonfire.Common.Config.get([__MODULE__, :postload_edge_verbs], [:like, :join])
+      Bonfire.Common.Config.get([__MODULE__, :postload_edge_verbs], [:like, :join, :invite])
       |> Enum.map(&Bonfire.Boundaries.Verbs.get_id/1)
       |> Enum.reject(&is_nil/1)
 

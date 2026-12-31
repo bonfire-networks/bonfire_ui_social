@@ -44,6 +44,11 @@ defmodule Bonfire.UI.Social.Activity.ActionsLive do
   prop show_counts, :any, default: nil
 
   def update_many(assigns_sockets) do
+    # so a boost made elsewhere on the page reaches these actions, as `ComponentID.send_updates` finds components by object id
+    for {%{id: component_id, object: object}, _socket} <- assigns_sockets,
+        object_id = id(object),
+        do: ComponentID.register_alias(__MODULE__, object_id, component_id)
+
     assigns_sockets
     |> LiveHandler.actions_update_many(caller_module: __MODULE__)
     |> Enum.map(fn
@@ -54,6 +59,13 @@ defmodule Bonfire.UI.Social.Activity.ActionsLive do
         socket
     end)
   end
+
+  @doc "Whether the object is a reply, going by what is loaded on the activity or the object."
+  def reply?(activity, object),
+    do:
+      not is_nil(
+        e(activity, :replied, :reply_to_id, nil) || e(object, :replied, :reply_to_id, nil)
+      )
 
   def count(replied) do
     e(replied, :nested_replies_count, 0) + e(replied, :direct_replies_count, 0)

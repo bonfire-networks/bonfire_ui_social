@@ -81,10 +81,7 @@
             style="width: 20px; height: 20px"
             class="flex items-center justify-center rounded-full border-hair border-divider bg-base-100 group-hover:border-primary group-hover:bg-base-200 transition-colors"
           >
-            <span
-              id={"collapse-minus-#{@id}"}
-              class="text-muted text-xs font-bold leading-none select-none"
-            >&minus;</span>
+            <span id={"collapse-minus-#{@id}"} class="text-muted text-xs font-bold leading-none select-none">&minus;</span>
             <span
               id={"collapse-plus-#{@id}"}
               style="display:none"

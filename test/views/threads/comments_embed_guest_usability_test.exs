@@ -238,7 +238,7 @@ defmodule Bonfire.UI.Social.CommentsEmbedGuestUsabilityTest do
         "outgoing" => %{"me" => "visitor@mastodon.local", "object" => ap_id, "type" => "reply"}
       })
 
-    assert redirected_to(conn) == "https://mastodon.local/authorize_interaction?uri=#{ap_id}"
+    assert forwarded_to(conn) == "https://mastodon.local/authorize_interaction?uri=#{ap_id}"
   end
 
   test "guest + configured import author + allowlisted host: anchor created on the static render" do

@@ -232,5 +232,22 @@ defmodule Bonfire.UI.Social.MoreActionsPermitted.Test do
       assert html =~ ~s(phx-hook="Copy")
       assert html =~ ~s(data-clipboard-text="#{permalink}")
     end
+
+    test "Copy link is only in this menu for a direct message, which has no Share menu" do
+      link = "https://example.test/discussion/some-message"
+
+      copy = fn type ->
+        render_stateless(
+          Bonfire.UI.Social.Activity.MoreActionsLive,
+          [object: %{}, object_type: type, thread_id: nil, permalink: link],
+          []
+        )
+        |> Floki.parse_fragment!()
+        |> Floki.find("a[phx-hook=Copy][data-clipboard-text='#{link}']")
+      end
+
+      assert [_] = copy.(Bonfire.Data.Social.Message)
+      assert copy.(Bonfire.Data.Social.Post) == []
+    end
   end
 end

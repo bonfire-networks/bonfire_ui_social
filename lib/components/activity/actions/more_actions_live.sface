@@ -26,7 +26,8 @@
     </li>
   {/if}
 
-  <li>
+  {!-- Copy link is in the Share menu, so it is only here when there is none --}
+  <li :if={!share_menu?(@object_type, @showing_within, @__context__)}>
     {!-- the shared Copy link item; the markup it replaced:
     <button
       type="button"

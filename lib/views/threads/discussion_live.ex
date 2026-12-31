@@ -24,6 +24,8 @@ defmodule Bonfire.UI.Social.DiscussionLive do
        post: nil,
        object: nil,
        object_not_permitted: nil,
+       object_boundary: nil,
+       invitation: nil,
        remote_interaction_url: nil,
        object_id: nil,
        post_id: nil,
@@ -48,7 +50,8 @@ defmodule Bonfire.UI.Social.DiscussionLive do
        search_placeholder: nil,
        #  to_boundaries: nil,
        loading: false,
-       accepts_markdown?: http_accepts?(session, "text/markdown")
+       accepts_markdown?: http_accepts?(session, "text/markdown"),
+       opened_links: session["opened_links"]
      )}
   end
 
@@ -112,8 +115,16 @@ defmodule Bonfire.UI.Social.DiscussionLive do
     with %Phoenix.LiveView.Socket{} = socket <-
            Bonfire.Social.Objects.LiveHandler.load_object_assigns(socket) do
       case Bonfire.Social.Objects.LiveHandler.reply_in_thread(socket, reply_id) do
-        nil -> {:noreply, Bonfire.Social.Objects.LiveHandler.assign_thread_bell(socket)}
-        in_thread -> {:noreply, redirect_to(socket, in_thread)}
+        nil ->
+          mark_conversation_seen(socket)
+
+          {:noreply,
+           socket
+           |> Bonfire.Social.Objects.LiveHandler.assign_thread_bell()
+           |> Bonfire.Social.Objects.LiveHandler.maybe_assign_invitation(params)}
+
+        in_thread ->
+          {:noreply, redirect_to(socket, in_thread)}
       end
     else
       {:error, e} ->
@@ -124,6 +135,17 @@ defmodule Bonfire.UI.Social.DiscussionLive do
         {:noreply, socket}
     end
   end
+
+  # opening a direct message's page reads the conversation, eg. from a push notification. Only once connected, so it isn't done twice per visit
+  defp mark_conversation_seen(%{assigns: %{conversation?: true} = assigns} = socket) do
+    if socket_connected?(socket) && current_user_id(socket) do
+      thread_id = e(assigns[:activity], :replied, :thread_id, nil) || assigns[:thread_id]
+
+      maybe_apply(Bonfire.Messages, :mark_thread_seen, [thread_id, socket], fallback_return: nil)
+    end
+  end
+
+  defp mark_conversation_seen(_socket), do: nil
 
   defp redirect_to_thread_comment(socket, thread_id, comment_id) do
     debug(thread_id, "redirecting to thread")

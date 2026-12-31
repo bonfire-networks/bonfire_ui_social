@@ -330,6 +330,16 @@ defmodule Bonfire.Social.Objects.LiveHandler do
 
   def reply_in_thread(_socket, _reply_id), do: nil
 
+  @doc "For a page opened with an invite link (`?link=`) to the object it loaded, eg. an event: assigns the `invitation` to show above it, or nil."
+  def maybe_assign_invitation(socket, params) do
+    maybe_apply(
+      Bonfire.Invite.Links.LiveHandler,
+      :assign_invitation,
+      [socket, params["link"], id(e(assigns(socket), :object, nil))],
+      fallback_return: socket
+    )
+  end
+
   def assign_thread_bell(socket) do
     thread_id = e(assigns(socket), :thread_id, nil) || e(assigns(socket), :object_id, nil)
 
@@ -428,7 +438,8 @@ defmodule Bonfire.Social.Objects.LiveHandler do
       init_object_assigns(object, socket)
     else
       _ ->
-        not_found_fallback(id, e(assigns, :params, nil), socket)
+        read_with_link(id, current_user, assigns, socket) ||
+          not_found_fallback(id, e(assigns, :params, nil), socket)
     end
   end
 
@@ -446,7 +457,32 @@ defmodule Bonfire.Social.Objects.LiveHandler do
       |> init_object_assigns(socket)
     else
       _ ->
-        not_found_fallback(id, e(assigns, :params, nil), socket)
+        read_with_link(id, current_user, assigns, socket) ||
+          not_found_fallback(id, e(assigns, :params, nil), socket)
+    end
+  end
+
+  # For someone who may not read the object, but opened its page with a working link to it (`?link=`, `Bonfire.Invite.Links`): it is loaded for this page only, and nobody is given permission. The rest of the page (replies, a quoted post, the actions) goes by their own permissions. A link with a limit on uses that this browser hasn't opened yet (`opened_links`, from the session) leads to where it can be. nil without such a link.
+  defp read_with_link(id, current_user, assigns, socket) do
+    with link when is_binary(link) <- assigns[:params]["link"],
+         {:ok, object} <-
+           maybe_apply(
+             Bonfire.Invite.Links,
+             :reading,
+             [link, uid(id), [current_user: current_user, opened: assigns[:opened_links]]],
+             fallback_return: nil
+           ) do
+      {activity, object} = Map.pop(object, :activity)
+
+      %{object: object, activity: activity}
+      |> init_handed_over_assigns(socket)
+      |> assign_generic(
+        no_index: true,
+        object_boundary: Bonfire.Invite.Links.readable_boundary(id(object), current_user)
+      )
+    else
+      {:error, :needs_use} -> redirect_to(socket, "/invitation/#{assigns[:params]["link"]}")
+      _ -> nil
     end
   end
 
