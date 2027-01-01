@@ -93,7 +93,8 @@ defmodule Bonfire.UI.Social.ExportImportBookmarksTest do
     # Import should handle errors gracefully
     Import.import_from_csv_file(:bookmarks, user.id, csv_path)
 
-    assert %{discard: 2} = Oban.drain_queue(queue: :import)
+    # not web addresses, so they are not found, which cancels the job
+    assert %{cancelled: 2} = Oban.drain_queue(queue: :import)
 
     File.rm(csv_path)
   end
@@ -128,7 +129,7 @@ defmodule Bonfire.UI.Social.ExportImportBookmarksTest do
     # Import should handle partial success
     Import.import_from_csv_file(:bookmarks, user.id, csv_path)
 
-    assert %{success: 1, discard: 2} = Oban.drain_queue(queue: :import)
+    assert %{success: 1, cancelled: 2} = Oban.drain_queue(queue: :import)
 
     # Valid entry should be imported
     assert Bonfire.Social.Bookmarks.bookmarked?(user, post)

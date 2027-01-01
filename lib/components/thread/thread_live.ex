@@ -162,6 +162,17 @@ defmodule Bonfire.UI.Social.ThreadLive do
      |> LiveHandler.thread_init()}
   end
 
+  # a post on the page as "not yet available", with the replies to it under it, has arrived. It may belong deeper in the thread, with a gap of its own above it: the thread is loaded again (resetting its stream), so everything shows where it now is
+  def update(%{placeholder_filled: id}, socket) do
+    if id in (e(assigns(socket), :placeholder_ids, nil) || []) do
+      debug(id, "a post shown as not yet available has arrived, reloading the thread")
+
+      {:ok, LiveHandler.load_thread_maybe_async(socket, false, true)}
+    else
+      {:ok, socket}
+    end
+  end
+
   def update(%{new_reply: new_reply}, socket) when is_map(new_reply) do
     debug("adding new reply")
 
@@ -212,17 +223,11 @@ defmodule Bonfire.UI.Social.ThreadLive do
         insert = {:threaded_replies, [{new_reply, []}], 0}
 
         cond do
-          # it was on the page as "not yet available", with the replies to it under it, and may belong deeper in the thread, with a gap of its own above it: the thread is loaded again (resetting its stream), so everything shows where it now is
+          # it is on the page as "not yet available", and is pushed while it is still being created: until its placeholder is filled it has the placeholder's type (so would show without its content) and the replies under it may be in the wrong place. The `placeholder_filled` update that follows shows it
           object_id in (e(assigns(socket), :placeholder_ids, nil) || []) ->
-            debug(
-              object_id,
-              "a post shown as not yet available has arrived, reloading the thread"
-            )
+            debug(object_id, "a post shown as not yet available is arriving")
 
-            {:ok,
-             socket
-             |> bump_reply_count()
-             |> LiveHandler.load_thread_maybe_async(false, true)}
+            {:ok, socket}
 
           reply_to_id == thread_id ->
             debug("top level reply")

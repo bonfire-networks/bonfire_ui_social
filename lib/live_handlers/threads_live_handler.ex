@@ -310,6 +310,13 @@ defmodule Bonfire.Social.Threads.LiveHandler do
     {:noreply, socket}
   end
 
+  def handle_info({:placeholder_filled, {thread_id, id}}, socket) do
+    if socket_connected?(socket) != false,
+      do: maybe_send_update(Bonfire.UI.Social.ThreadLive, thread_id, placeholder_filled: id)
+
+    {:noreply, socket}
+  end
+
   # Sets `replies`/`threaded_replies` as plain assigns — for callers whose consuming
   # component reads them as props (no streams configured on the calling socket).
   def live_more(thread_id, paginate, socket) do

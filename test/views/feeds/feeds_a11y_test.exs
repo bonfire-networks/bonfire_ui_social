@@ -87,7 +87,7 @@ defmodule Bonfire.UI.Social.Feeds.A11y.Test do
     |> visit("/feed/local")
     |> assert_has_or_open_browser("[data-id=object_body]", text: "compact actions")
     |> assert_has("button[aria-label='Reply'].btn-sm > .touch-target-hit-area")
-    |> assert_has("button[aria-label^='Boost'].btn-sm > .touch-target-hit-area")
+    |> assert_has("button[aria-label='Share'].btn-sm > .touch-target-hit-area")
     |> assert_has("button[aria-label='Like'].btn-sm > .touch-target-hit-area")
     |> assert_has("button[aria-label='Bookmark'].btn-sm > .touch-target-hit-area")
     |> assert_has("button[aria-label='More actions'].btn-sm > .touch-target-hit-area")
