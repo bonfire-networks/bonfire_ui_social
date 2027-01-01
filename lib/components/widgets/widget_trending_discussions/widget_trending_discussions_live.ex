@@ -17,7 +17,9 @@ defmodule Bonfire.UI.Social.WidgetTrendingDiscussionsLive do
     props: [limit: 5],
     # carousel or stacked: a member's choice, or the instance's default
     settings: Bonfire.UI.Common.WidgetLayoutLive,
-    skeleton: :list
+    skeleton: :list,
+    description: l("What members are talking about"),
+    empty_note: l("Shows once people reply to each other")
   )
 
   @doc "The layout the viewer chose: `\"stacked\"`, else `\"carousel\"`."

@@ -5,7 +5,9 @@ defmodule Bonfire.UI.Social.WidgetSuggestedProfilesLive do
     id: :suggested_profiles,
     current_user_required: true,
     props: [widget_title: l("Who to follow")],
-    skeleton: :people
+    skeleton: :people,
+    description: l("People they may know"),
+    empty_note: l("Shows once you suggest people")
   )
 
   prop widget_title, :string, default: nil

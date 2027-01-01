@@ -15,7 +15,9 @@ defmodule Bonfire.UI.Social.WidgetFeedLive do
     width: :wide,
     # which feed it shows, chosen in edit mode and in the dashboard settings
     settings: Bonfire.UI.Social.WidgetFeedSelectLive,
-    skeleton: :feed
+    skeleton: :feed,
+    description: l("The latest posts"),
+    empty_note: l("Shows once there are posts")
   )
 
   @doc "A feed slug asked for, eg. from the dashboard's `?feed=` tabs. Only used when it's one of the viewer's feeds."

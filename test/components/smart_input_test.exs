@@ -406,6 +406,70 @@ defmodule Bonfire.UI.Social.SmartInputTest do
       |> visit("/feed/local")
       |> refute_has("input[name=sensitive][checked]")
     end
+
+    # a browser doesn't send the fields of a disabled fieldset
+    test "a warning that is switched off is not sent, and is back when switched on again", %{
+      conn: conn
+    } do
+      conn
+      |> visit("/feed/local")
+      |> PhoenixTest.unwrap(fn view ->
+        import Phoenix.LiveViewTest
+        composer = Bonfire.UI.Common.Testing.Helpers.composer_view(view)
+        toggle = fn -> composer |> element("#sensitive_btn button") |> render_click() end
+
+        assert has_element?(composer, "fieldset#smart_input_summary[disabled] textarea")
+
+        toggle.()
+        assert has_element?(composer, "fieldset#smart_input_summary:not([disabled]) textarea")
+
+        toggle.()
+        assert has_element?(composer, "fieldset#smart_input_summary[disabled].hidden textarea")
+        render(view)
+      end)
+    end
+
+    test "a warning taken from the post replied to can be switched off", %{conn: conn} do
+      conn
+      |> visit("/feed/local")
+      |> PhoenixTest.unwrap(fn view ->
+        import Phoenix.LiveViewTest
+        composer = Bonfire.UI.Common.Testing.Helpers.composer_view(view)
+
+        # as `PersistentLive` opens a reply to a sensitive post
+        Phoenix.LiveView.send_update(composer.pid, Bonfire.UI.Common.SmartInputContainerLive,
+          id: :smart_input,
+          smart_input_opts: %{show_cw: true, show_sensitive: true}
+        )
+
+        refute has_element?(composer, "#smart_input_summary[disabled]")
+
+        composer |> element("#sensitive_btn button") |> render_click()
+        assert has_element?(composer, "#smart_input_summary[disabled].hidden")
+        render(view)
+      end)
+    end
+
+    test "an article's summary is still sent once its warning is switched off", %{conn: conn} do
+      conn
+      |> visit("/feed/local")
+      |> PhoenixTest.unwrap(fn view ->
+        import Phoenix.LiveViewTest
+        composer = Bonfire.UI.Common.Testing.Helpers.composer_view(view)
+
+        render_click(composer, "Bonfire.UI.Common.SmartInput:select_smart_input", %{
+          "opts" => Jason.encode!(%{create_object_type: :article, open: true})
+        })
+
+        composer |> element("#summary_btn") |> render_click()
+        composer |> element("#sensitive_btn button") |> render_click()
+        assert has_element?(composer, "#smart_input_summary", "Content warning")
+
+        composer |> element("#sensitive_btn button") |> render_click()
+        assert has_element?(composer, "#smart_input_summary:not([disabled]):not(.hidden)", "Summary")
+        render(view)
+      end)
+    end
   end
 
   describe "uploads" do

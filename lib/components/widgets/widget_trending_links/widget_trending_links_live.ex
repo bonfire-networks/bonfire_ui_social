@@ -12,7 +12,12 @@ defmodule Bonfire.UI.Social.WidgetTrendingLinksLive do
   """
   use Bonfire.UI.Common.Web, :stateless_component
 
-  declare_widget(l("Trending links"), width: :narrow, skeleton: :list)
+  declare_widget(l("Trending links"),
+    width: :narrow,
+    skeleton: :list,
+    description: l("Links people share"),
+    empty_note: l("Shows once people share links")
+  )
 
   prop limit, :integer, default: 5
   prop widget_title, :string, default: nil

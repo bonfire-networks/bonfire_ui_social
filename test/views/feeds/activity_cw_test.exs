@@ -198,6 +198,46 @@ defmodule Bonfire.UI.Social.ActivityCW.Test do
     |> assert_has(".show_more_toggle_action", count: 1)
   end
 
+  test "a sensitive article in a feed says its warning once, and its Show opens the excerpt", %{
+    conn: conn,
+    me: me
+  } do
+    {:ok, _article} =
+      Bonfire.Articles.publish(
+        current_user: me,
+        post_attrs: %{
+          sensitive: true,
+          post_content: %{name: "A title", summary: "article warning", html_body: "article text"}
+        },
+        boundary: "public"
+      )
+
+    conn
+    |> visit("/feed/local")
+    |> assert_has("[data-role=cw]", text: "article warning", count: 1)
+    |> refute_has("[data-id=activity_article]", text: "article warning")
+    # what Show toggles (`CWLive`)
+    |> assert_has("[data-id=activity_article] .hidden[id^=content_]", text: "article text")
+  end
+
+  test "an article with only a summary shows it in a feed, with no warning", %{conn: conn, me: me} do
+    {:ok, _article} =
+      Bonfire.Articles.publish(
+        current_user: me,
+        post_attrs: %{
+          post_content: %{name: "A title", summary: "article summary", html_body: "article text"}
+        },
+        boundary: "public"
+      )
+
+    conn
+    |> visit("/feed/local")
+    |> assert_has("[data-id=activity_article] [data-role=summary]:not(.hidden)",
+      text: "article summary"
+    )
+    |> refute_has("[data-role=cw]")
+  end
+
   @tag :skip
   # FIXME: ap_instance table missing service_actor_uri column (needs migration)
   test "content warning hides link previews behind CW toggle",
