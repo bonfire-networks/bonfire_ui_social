@@ -50,6 +50,12 @@ defmodule Bonfire.UI.Social.Activity.MoreActionsLive do
     |> render_sface()
   end
 
+  @doc "Whether the object has a Share menu beside this one (`Bonfire.UI.Reactions.BoostActionLive`), which direct messages don't."
+  def share_menu?(object_type, showing_within, context),
+    do:
+      object_type != Bonfire.Data.Social.Message and showing_within != :messages and
+        module_enabled?(Bonfire.UI.Reactions.BoostActionLive, context)
+
   def load_on_open(assigns) do
     [
       permitted_actions?(assigns) && lazy_id(assigns, "permitted_actions"),

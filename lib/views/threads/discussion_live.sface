@@ -1,8 +1,14 @@
 <div class="">
   <StatelessComponent
+    :if={@invitation}
+    module={maybe_component(Bonfire.Invite.Links.Web.InvitationBoxLive, @__context__)}
+    invitation={@invitation}
+  />
+  <StatelessComponent
     module={maybe_component(Bonfire.UI.Social.ObjectThreadLive)}
     myself={nil}
     object_not_permitted={@object_not_permitted}
+    object_boundary={@object_boundary}
     remote_interaction_url={@remote_interaction_url}
     thread_title={@thread_title}
     thread_mode={@thread_mode}

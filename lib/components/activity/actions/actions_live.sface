@@ -112,6 +112,8 @@
             object_type={@object_type}
             object_boundary={@object_boundary}
             showing_within={@showing_within}
+            is_reply={reply?(@activity, @object)}
+            permalink={@permalink}
             my_boost={@my_boost}
             show_counts={@show_counts}
             boost_count={@boost_count ||
@@ -194,6 +196,8 @@
             object_type={@object_type}
             object_boundary={@object_boundary}
             showing_within={@showing_within}
+            is_reply={reply?(@activity, @object)}
+            permalink={@permalink}
             boost_count={@boost_count ||
               e(
                 Bonfire.UI.Social.Activity.ActionsLive.the_activity(@activity, @object),

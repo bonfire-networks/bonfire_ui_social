@@ -43,6 +43,9 @@ defmodule Bonfire.UI.Social.ObjectThreadLive do
   # modal so a see-only object's body isn't exposed.
   prop check_object_boundary, :boolean, default: false
 
+  @doc "The viewer's boundary on the object, when the caller already loaded it (as `Bonfire.Boundaries.boundaries_on_objects/3` does). Otherwise it is loaded here"
+  prop object_boundary, :any, default: nil
+
   # NOTE: the update callback will only run when this is being used as a stateful component (i.e. in some cases in preview component)
   def update(%{post_id: id} = assigns, %{assigns: %{object: %{id: previously_loaded}}} = socket)
       when is_binary(id) and id == previously_loaded do
